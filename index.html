@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>藥品盤點</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Red+Hat+Display:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE clinical, calm, quick to use with one hand at the shelf
+   IDEA the pharmacy count sheet on a clipboard, one section per shelf zone, then a sign-off
+   PICTURE the live count sheet under a large progress readout; the admin board is a status table
+   COLOUR deep pharmacy teal band, white sheet, orange for what is left, green for done
+   TYPE Noto Sans TC, Red Hat Display numerals; LAYOUT single column sheet, sticky toolbar */
+:root{color-scheme:light dark;--bg:light-dark(#eef3f4,#0b1a1f);--sheet:light-dark(#fff,#11262d);--ink:light-dark(#0d2229,#e6f0f2);--mute:light-dark(#5b7178,#93a9b0);--line:light-dark(#d7e2e5,#22404a);--band:#0f4c5c;--acc:#e8692c;--ok:#1f8a70;--fill:light-dark(#f1f8f6,#14322f);--hl:light-dark(#fff4ec,#3a2414);--lock:light-dark(#f4f4f4,#1a2a2f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--band);color:#fff;padding:18px max(4vw,14px) 0}
+h1{margin:0;font:800 clamp(24px,4vw,34px)/1.1 "Red Hat Display","Noto Sans TC",sans-serif}
+.sub{color:#bfe0e6;font-size:14px;margin:4px 0 12px}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;color:#d4eef2;text-decoration:none;padding:10px 16px;border-radius:10px 10px 0 0;font-weight:500}
+nav a.on{background:var(--bg);color:var(--ink)}
+.subnav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.subnav a{padding:8px 14px;border-radius:999px;border:1px solid var(--line);color:var(--ink);text-decoration:none;background:var(--sheet);font-size:15px}
+.subnav a.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.subnav .out{margin-left:auto;font-size:14px;color:var(--mute);border:0;background:none;min-height:0;padding:8px}
+main{max-width:1100px;margin:0 auto;padding:16px max(3vw,10px) 80px}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+input,select{font:16px "Noto Sans TC",system-ui,sans-serif;color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+input:disabled{background:var(--lock);color:var(--mute)}
+input:focus,select:focus,button:focus-visible{outline:3px solid color-mix(in srgb,var(--band) 45%,transparent);outline-offset:1px;border-color:var(--band)}
+button{font:500 15px "Noto Sans TC",system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--sheet);color:var(--ink);cursor:pointer;white-space:nowrap}
+button.p{background:var(--band);border-color:var(--band);color:#fff}
+button.a{background:var(--acc);border-color:var(--acc);color:#fff}
+button.x{color:#c0392b;border-color:transparent;background:transparent}
+button.i{min-width:40px;min-height:40px;padding:0;border-color:transparent;background:transparent;color:var(--mute);font-size:18px}
+button:disabled{opacity:.35;cursor:default}
+.lab{font-size:13px;color:var(--mute);margin:14px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:6px 14px;min-width:92px;line-height:1.25}
+.chips button small{font:500 12px "Red Hat Display","Noto Sans TC",sans-serif;color:var(--mute)}
+.chips button[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff}
+.chips button[aria-pressed=true] small{color:#cde9ee}
+.chips button.full small{color:var(--ok)}.chips button[aria-pressed=true].full small{color:#9ff0d4}
+.big{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:16px;flex-wrap:wrap}
+.big b{font:800 clamp(34px,6vw,48px)/1 "Red Hat Display",sans-serif}
+.big .of{font:700 20px "Red Hat Display",sans-serif;color:var(--mute)}
+.big .pc{font:800 26px "Red Hat Display",sans-serif;color:var(--ok)}
+.big .left{font-size:14px;color:var(--acc);font-weight:500}
+.prog{height:12px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:10px}
+.prog i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
+.mini{height:6px;background:var(--line);border-radius:3px;overflow:hidden;width:110px;flex:none}
+.mini i{display:block;height:100%;background:var(--ok)}
+.sync{font-size:13px;color:var(--mute);margin-top:8px}.sync.warn{color:var(--acc)}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar .s{flex:1 1 200px}
+.chk{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute);min-height:44px}
+.chk input{width:20px;height:20px;min-height:0}
+.rows{background:var(--sheet);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.zh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px;background:var(--band);color:#fff}
+.zh b{font-size:17px}.zh span{font:500 14px "Red Hat Display","Noto Sans TC",sans-serif;display:flex;align-items:center;gap:10px}
+.zh .mini{background:rgb(255 255 255/.25)}.zh .mini i{background:#7fe3c0}
+.zh.lk{background:#5d6d72}
+.r{display:grid;grid-template-columns:44px minmax(0,1fr) 130px;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
+.r.done{background:var(--fill)}
+.no{font:700 15px "Red Hat Display",sans-serif;color:var(--mute);text-align:right}
+.nm{font-weight:700;overflow-wrap:anywhere}
+.gn{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:12px;border:1px solid var(--acc);color:var(--acc);border-radius:6px;padding:0 6px;margin-left:6px;vertical-align:1px;font-weight:500}
+.q{text-align:right;font:700 18px "Red Hat Display",sans-serif}
+.note{grid-column:2/4;font-size:14px;min-height:38px;padding:6px 10px}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+.zl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.zl button.on{background:var(--band);color:#fff;border-color:var(--band)}
+.zl small{opacity:.75;margin-left:4px}
+.panes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px;align-items:start}
+.pane h3{margin:0 0 4px;font-size:17px}
+.olist{max-height:70vh;overflow-y:auto;overscroll-behavior:contain}
+.o{display:grid;grid-template-columns:32px 58px minmax(0,1fr) auto;gap:6px;align-items:center;padding:6px 8px;border-top:1px solid var(--line);background:var(--sheet)}
+.o:first-child{border-top:0}
+.o .hd{cursor:grab;touch-action:none;color:var(--mute);font-size:20px;user-select:none;min-height:40px;display:flex;align-items:center;justify-content:center}
+.o .pos{min-height:38px;padding:4px 6px;text-align:center;font:700 15px "Red Hat Display",sans-serif}
+.o .ac{display:flex}
+.o.drag{opacity:.45}.o.before{box-shadow:inset 0 3px 0 var(--acc)}.o.after{box-shadow:inset 0 -3px 0 var(--acc)}.o.flash{background:var(--hl)}
+.mr{display:grid;grid-template-columns:28px 82px minmax(0,1fr) 46px;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);cursor:pointer}
+.mr:first-child{border-top:0}
+.mr input{width:20px;height:20px;min-height:0}
+.mr code{font-size:12px;color:var(--mute);overflow-wrap:anywhere}
+.mr.sel{background:var(--fill)}.mr .ord{font:700 13px "Red Hat Display",sans-serif;color:var(--ok)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>input{flex:1 1 160px;width:auto}
+.staff{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.staff span{display:inline-flex;align-items:center;gap:2px;background:var(--fill);border:1px solid var(--line);border-radius:999px;padding:2px 2px 2px 14px}
+.staff span button{min-height:36px;padding:0 10px}
+h2{font-size:20px;margin:22px 0 8px}h2:first-child{margin-top:4px}
+.hint{font-size:14px;color:var(--mute);margin:4px 0 10px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.tile{background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.tile b{display:block;font:800 34px/1.1 "Red Hat Display",sans-serif}
+.tile span{font-size:14px;color:var(--mute)}
+.tile.t0 b{color:var(--mute)}.tile.t1 b{color:var(--acc)}.tile.t2 b{color:var(--ok)}
+table{width:100%;border-collapse:collapse;background:var(--sheet)}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:500;background:var(--fill)}
+td.n{font:700 15px "Red Hat Display",sans-serif;white-space:nowrap}
+tr.zs td{border-top:2px solid var(--line)}
+.pr{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:500;white-space:nowrap}
+.b0{background:var(--line);color:var(--mute)}.b1{background:#fde6d8;color:#a9420f}.b2{background:#d5efe6;color:#14614f}.b3{background:#fdf1c7;color:#7a5b00}
+.tw{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:90vw}
+.toast.on{opacity:1}
+.dlg{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:25}
+.dlg.on{display:flex}
+.dlg .card{width:min(480px,100%);display:grid;gap:12px;max-height:90vh;overflow:auto}
+.dlg h3{margin:0;font-size:19px}
+.sl{display:grid;gap:6px}.sl div{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;background:var(--fill);border-radius:8px}
+.sl .w{color:var(--acc);font-size:14px}
+.setup{border-color:var(--acc)}
+[hidden]{display:none!important}
+@media(max-width:820px){.panes{grid-template-columns:1fr}.olist{max-height:55vh}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.r{grid-template-columns:30px minmax(0,1fr) 104px;padding:10px}.mr{grid-template-columns:24px minmax(0,1fr) 40px}.mr code{display:none}.o{grid-template-columns:28px 50px minmax(0,1fr) auto}
+ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px 3px 7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:13px;font-weight:400}.stack td:empty{display:none}.stack tr.zs td{border-top:0}.stack tr.zs{border-top:2px solid var(--line)}.stack td.n{white-space:normal}}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>藥品盤點</h1>
+  <div class="sub">健仁醫院藥劑科</div>
+  <nav id="nav"><a href="#count" data-v="count">盤點作業</a><a href="#admin" data-v="admin">後台管理</a></nav>
+</header>
+<main>
+<div class="card setup" id="setup" hidden style="margin-bottom:14px">
+  <h2>連接資料庫</h2>
+  <p class="hint">還沒設定 Google 試算表的網址。請管理者依 README 部署 Apps Script，把「網頁應用程式網址」貼到 index.html 最上方的 API_URL；或先貼在這裡測試（只存在這台裝置）。</p>
+  <div class="row"><input id="apiIn" placeholder="https://script.google.com/macros/s/……/exec"><button class="p" id="apiSave">連線測試並儲存</button></div>
+</div>
+
+<!-- ============ 盤點作業 ============ -->
+<section id="v-count">
+  <div class="card">
+    <div class="grid2">
+      <label class="f">盤點日期<input type="date" id="date"></label>
+      <label class="f">盤點人員<select id="who"></select></label>
+    </div>
+    <div class="lab">盤點區域（可複選）</div>
+    <div class="chips" id="zsel"></div>
+    <div class="big"><div><b id="pdone">0</b> <span class="of">/ <span id="ptot">0</span> 項</span></div><div style="text-align:right"><div class="pc" id="ppc">0%</div><div class="left" id="pleft"></div></div></div>
+    <div class="prog" role="progressbar" aria-label="盤點進度" id="pwrap"><i id="pbar"></i></div>
+    <div class="sync" id="sync"></div>
+  </div>
+  <div class="bar">
+    <input class="s" id="q" type="search" placeholder="搜尋藥名、代碼">
+    <label class="chk"><input type="checkbox" id="onlyEmpty">只看未填</label>
+    <button id="addBtn">＋ 新增藥品</button>
+    <button id="expBtn">匯出我的 Excel</button>
+    <button class="a" id="subBtn">送出</button>
+  </div>
+  <div class="rows" id="rows"></div>
+  <p class="hint">點藥名可加備註。輸入數量後按 Enter 跳到下一項。數量會自動儲存，盤完後按「送出」。</p>
+</section>
+
+<!-- ============ 後台 ============ -->
+<section id="v-login" hidden>
+  <div class="card" style="max-width:420px;margin:30px auto">
+    <h2>後台登入</h2>
+    <p class="hint">輸入 Apps Script 裡設定的後台密碼。</p>
+    <form id="loginF" class="row"><input id="pwIn" type="password" autocomplete="current-password" placeholder="後台密碼"><button class="p">登入</button></form>
+  </div>
+</section>
+
+<div id="adminNav" class="subnav" hidden><a href="#admin" data-v="admin">進度總覽</a><a href="#zones" data-v="zones">藥品分區設定</a><a href="#manage" data-v="manage">人員與自訂藥品</a><button class="out" id="logout">登出</button></div>
+
+<section id="v-admin" hidden>
+  <div class="card">
+    <div class="row"><label class="f" style="flex:0 1 220px">盤點日期<input type="date" id="adate"></label><button id="aRefresh" style="align-self:flex-end">重新整理</button><span class="hint" id="aTime" style="align-self:flex-end;margin:0 0 12px"></span></div>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <div class="tw"><table class="stack" id="atable"><thead><tr><th>區域</th><th>盤點人員</th><th>進度</th><th>狀態</th><th>送出時間</th><th></th></tr></thead><tbody id="abody"></tbody></table></div>
+  <p class="hint" id="idle"></p>
+  <div class="card" style="margin-top:14px">
+    <h2>匯出完整 Excel</h2>
+    <p class="hint">包含「彙總」（每種藥在各區、各人員的數量與合計）、每一區一張表（每位人員一欄＋合計）、以及送出紀錄。所有資料也同步存在你的 Google 試算表。</p>
+    <button class="p" id="expFull">匯出完整 Excel</button>
+  </div>
+</section>
+
+<section id="v-zones" hidden>
+  <div class="card">
+    <h2>分區</h2>
+    <p class="hint">每一區的藥品會照你排的順序（實際櫃位順序）顯示給盤點人員，不會自動依藥名排序。</p>
+    <div class="zl" id="zl"></div>
+    <div class="row"><input id="zName" placeholder="新分區名稱，例如 C區、冷藏櫃"><button class="p" id="zAdd">新增分區</button></div>
+  </div>
+  <div id="zEdit">
+    <div class="card" style="margin-top:14px"><div class="row"><input id="zRen" aria-label="分區名稱"><button id="zRenBtn">改名</button><button class="x" id="zDel">刪除此區</button></div></div>
+    <div class="panes">
+      <div class="card pane">
+        <h3>盤點順序（依櫃位）</h3>
+        <p class="hint" id="oCnt"></p>
+        <div class="rows olist" id="olist"></div>
+      </div>
+      <div class="card pane">
+        <h3>從總藥品名單加入</h3>
+        <label class="f" style="margin:8px 0">新勾選的藥品插在第幾項之後<input id="insAt" type="number" min="0" inputmode="numeric" placeholder="空白＝排在最後"></label>
+        <div class="row">
+          <input id="mq" type="search" placeholder="搜尋藥名、代碼">
+          <select id="mf" style="width:auto"><option value="all">全部</option><option value="sel">本區已加入</option><option value="un">本區未加入</option><option value="free">未分配到任何區</option></select>
+        </div>
+        <div class="row" style="margin:10px 0"><button id="selAll">加入目前顯示的全部</button><button id="unAll">移除目前顯示的</button></div>
+        <div class="rows olist" id="mrows"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card empty" id="zNone" hidden style="margin-top:14px">還沒有分區，先在上方新增一個。</div>
+</section>
+
+<section id="v-manage" hidden>
+  <div class="card">
+    <h2>盤點人員</h2>
+    <div class="staff" id="staff"></div>
+    <div class="row"><input id="sName" placeholder="新增人員姓名"><button class="p" id="sAdd">新增</button></div>
+    <h2>自訂藥品</h2>
+    <p class="hint">盤點人員按「新增藥品」加入的品項會列在這裡，也會出現在分區設定的總藥品名單最後面。</p>
+    <div class="rows" id="crows"></div>
+    <h2>資料庫網址</h2>
+    <p class="hint" id="apiShow"></p>
+  </div>
+</section>
+</main>
+
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <form class="card" id="dForm">
+    <h3 id="dlgT">新增藥品</h3>
+    <label class="f">品名規格（必填）<input id="dN" required></label>
+    <label class="f">成分名<input id="dG"></label>
+    <label class="f">單位<input id="dU" placeholder="TAB、CAP、BOT…"></label>
+    <label class="f">加入到<select id="dTo"></select></label>
+    <div class="row" style="justify-content:flex-end"><button type="button" id="dCancel">取消</button><button class="p" type="submit">新增</button></div>
+  </form>
+</div>
+<div class="dlg" id="sdlg" role="dialog" aria-modal="true" aria-labelledby="sT">
+  <div class="card">
+    <h3 id="sT">送出盤點結果</h3>
+    <div class="sl" id="sList"></div>
+    <label class="chk"><input type="checkbox" id="sLock" checked>送出後鎖定，不能再修改（需管理者解鎖）</label>
+    <div class="row" style="justify-content:flex-end"><button id="sCancel">取消</button><button class="a" id="sGo">確認送出</button></div>
+  </div>
+</div>
+<div class="dlg" id="cfm" role="dialog" aria-modal="true"><div class="card"><h3 id="cfmT"></h3><div class="row" style="justify-content:flex-end"><button id="cfmN">取消</button><button class="a" id="cfmY">確定</button></div></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+// ★ 管理者：把 Apps Script「網頁應用程式網址」貼在下面引號裡 ★
+const API_URL = '';
+</script>
+<script>
+{
+const DATA = {"master":[{"id":"MOACA","c":"OACA","n":"Acarbose Acarse 50mg/Tab 降醣佳","u":"TAB"},{"id":"MOACEM","c":"OACEM","n":"Acemetacin 60mg/Cap 艾斯美特","u":"CAP"},{"id":"MOACETA","c":"OACETA","n":"Acetazolamide 250mg/Tab 乙醯胺基硫唑嘧錠","u":"TAB"},{"id":"MOACETY","c":"OACETY","n":"Acetylcysteine Actein 600mg/愛克痰發泡錠","u":"TAB","p":"28"},{"id":"MOACETYL","c":"OACETYL","n":"粉劑 Fluimucil愛克痰(Actein) 100mg/pack","u":"PACK","p":"200"},{"id":"MOACY","c":"OACY","n":"錠劑Acylete 400mg 敵庖治 Acyclovir","u":"TAB","p":"800"},{"id":"MOAKUR","c":"OAKUR","n":"AkuriT-4 (立剋核-4) 複方(INAH+RIF+PZA+EMB)","u":"TAB","p":"90"},{"id":"MOALEN","c":"OALEN","n":"Alendronate Fosamax Plus 複方 /Tab 70mg 福善美D3:5600","u":"TAB","p":"4"},{"id":"MOALL","c":"OALL","n":"Allopurinol 100mg/Tab Zyloric 安樂普諾","u":"TAB"},{"id":"MOALU1","c":"OALU1","n":"Alugel 324mg/Tab","u":"TAB"},{"id":"MOAMAN","c":"OAMAN","n":"Amantadine Amanda 100mg/Tab 安滿達","u":"TAB","p":"500"},{"id":"MOAMBRO","c":"OAMBRO","n":"Ambroxol 平痰息 (Mubroxol) 30mg/Tab 30mg/TAB","u":"TAB"},{"id":"MOAMIO","c":"OAMIO","n":"Cordarone 錠劑 艾達絡(Amiodarone)200mg","u":"TAB","p":"100"},{"id":"MOAMLO","c":"OAMLO","n":"Amlodipine Amlobin 5mg/Tab 鎮脈","u":"TAB"},{"id":"MOAMOI","c":"OAMOI","n":"Amoxicillin 500mg/Cap 安蒙西林","u":"CAP"},{"id":"MOANBIC","c":"OANBIC","n":"Anbicyn膜衣錠 625mg/Tab 必百欣(不限科)","u":"TAB","p":"120"},{"id":"MOASPI","c":"OASPI","n":"Aspirin Ascotyl 100mg/Cap 暢血脈","u":"CAP"},{"id":"MOASV","c":"OASV","n":"Tipepidine(安嗽寧、TT/105)Asverin 20mg","u":"TAB","p":"1000"},{"id":"MOATORVA","c":"OATORVA","n":"ATORvastatin(立舒脂)Atorva 40mg","u":"TAB","p":"700"},{"id":"MOAUGM","c":"OAUGM","n":"Augmentin Syrup 156mg/5ml,100ml/Bot","u":"CC","p":"100"},{"id":"MOAZAT","c":"OAZAT","n":"Azathioprine 50mg (Asazipam)安思平","u":"TAB","p":"100"},{"id":"MOAZIT","c":"OAZIT","n":"Azithromycin Suspension 600mg/15ml/Bot","u":"BOT","p":"1"},{"id":"MOBACO","c":"OBACO","n":"Baclofen 5mg/Tab 倍鬆","u":"TAB","p":"500"},{"id":"MOBAK","c":"OBAK","n":"Bakter 複方/Tab 撲菌特","u":"TAB"},{"id":"MOBALO","c":"OBALO","n":"▲自費 Baloxavir 20mg 紓伏效 (Xofluza)","u":"TAB","p":"10"},{"id":"MOBAMB","c":"OBAMB","n":"Bambuterol Lungtec 10mg/Tab 肺喘克","u":"TAB","p":"500"},{"id":"MOBENO","c":"OBENO","n":"Zcough 止咳劑 Benzonatate 100mg 咳治得","u":"CAP","p":"500"},{"id":"MOBENZ","c":"OBENZ","n":"Benzbromaron 100mg/Tab Noguot 杏定痛","u":"TAB"},{"id":"MOBETA24","c":"OBETA24","n":"BeTAHISTINE Nilasen 24mg/Tab 寧耳眩","u":"TAB","p":"1000"},{"id":"MOBETH","c":"OBETH","n":"Bethanechol 25mg/Tab 滯尿通","u":"TAB"},{"id":"MOBIC","c":"OBIC","n":"Bicodin 複方/Tab 必可舒","u":"TAB"},{"id":"MOBIKT","c":"OBIKT","n":"Biktarvy 吉他韋 /TAB","u":"TAB","p":"30"},{"id":"MOBILA","c":"OBILA","n":"Bilastine(倍抗敏)Bistin 20mg","u":"TAB"},{"id":"MOBIOF","c":"OBIOF","n":"Biofermin-R(自費) 表飛鳴-樂散 1g/包","u":"PACK","p":"120"},{"id":"MOBISA","c":"OBISA","n":"Bisacodyl 5mg/Tab Ducolax 樂可舒","u":"TAB","p":"1000"},{"id":"MOBISO","c":"OBISO","n":"Bisoprolol Betacor 5mg/Tab壓控樂","u":"TAB"},{"id":"MOBISOP","c":"OBISOP","n":"Bisoprolol 1.25mg/Tab (Concor)康肯","u":"TAB","p":"30"},{"id":"MOBOWK","c":"OBOWK","n":"Bowklean (自費)保可淨","u":"BOX","p":"1"},{"id":"MOBROE","c":"OBROE","n":"Broen-C 撲炎喜腸溶膜衣錠(不可磨粉) 複方","u":"TAB"},{"id":"MOBROW1","c":"OBROW1","n":"Brown Mixture 120ml/bot 甘草止咳水","u":"BOT","p":"1"},{"id":"MOBUTAM","c":"OBUTAM","n":"Bucoughrate 60ml/bot 舒咳寧液 60mL/BOT","u":"BOT","p":"1"},{"id":"MOCABE","c":"OCABE","n":"Cabergoline (Dostinex)過乳降 0.5mg","u":"TAB","p":"8"},{"id":"MOCAC","c":"OCAC","n":"CaCO3 500mg/Tab 碳酸鈣","u":"TAB"},{"id":"MOCADU","c":"OCADU","n":"Caduet 5/10mg Amlodipine/Atorvastatin 脂脈優錠","u":"TAB","p":"28"},{"id":"MOCAF","c":"OCAF","n":"Cafergot 1mg/Tab 易克痛","u":"TAB"},{"id":"MOCALCI","c":"OCALCI","n":"Calcitriol 骨活醇 0.25mcg","u":"TAB","p":"500"},{"id":"MOCALI","c":"OCALI","n":"Calcium Acetate 667mg 普羅鈣","u":"TAB","p":"500"},{"id":"MOCALP","c":"OCALP","n":"All-Right Calcium 180ml/bot優乳鈣乳劑 180cc/BOT","u":"BOT","p":"1"},{"id":"MOCAPO","c":"OCAPO","n":"Captopril 25mg/Tab Ceporin 血樂平","u":"TAB","p":"100"},{"id":"MOCAR","c":"OCAR","n":"CarvediloL 25mg(Syntrend) 心全","u":"TAB"},{"id":"MOCEFA","c":"OCEFA","n":"Cefadroxil 500mg/Cap 賜福得修","u":"CAP"},{"id":"MOCEFI","c":"OCEFI","n":"Cefiximen賜信(Cexime) 100mg/Cap 100mg/Cap","u":"CAP","p":"100"},{"id":"MOCELE2","c":"OCELE2","n":"Celecoxib 200mg/cap希樂葆","u":"CAP","p":"980"},{"id":"MOCEPHS","c":"OCEPHS","n":"糖漿劑 Cephalexin(Ulexin) 25mg/ml/60ml (優力黴素) 60ML/BOT","u":"BOT","p":"1"},{"id":"MOCETI","c":"OCETI","n":"Cetirizine 10mg/Tab Cetia 暢寧 信東","u":"TAB"},{"id":"MOCHAL","c":"OCHAL","n":"Chalian Calcium polystrene sulfonate 5g/Pack鉀利安","u":"PACK","p":"105"},{"id":"MOCILO","c":"OCILO","n":"Cilostazol 50mg/Tab Pletaal 普達錠 大塚製藥","u":"TAB","p":"500"},{"id":"MOCINA","c":"OCINA","n":"Cinacalcet(Regpara )銳克鈣 25mg","u":"TAB","p":"30"},{"id":"MOCIPRO","c":"OCIPRO","n":"Ciprofloxacin 500mg/Tab Ciflogen喜伏菌","u":"TAB","p":"100"},{"id":"MOCLA","c":"OCLA","n":"Clarithromycin 500mg/Tab克羅利黴素","u":"TAB"},{"id":"MOCLIN","c":"OCLIN","n":"Clindamycin 150mg/Cap Lindacin 利達信","u":"CAP"},{"id":"MOCLOPI","c":"OCLOPI","n":"Clopidogrel(栓易通)Pidogrel 75mg","u":"TAB","p":"280"},{"id":"MOCODI","c":"OCODI","n":"Co Diovan 複方/Tab可得安穩","u":"TAB"},{"id":"MOCOLC","c":"OCOLC","n":"Colchicine 0.5mg/Tab可樂喜定","u":"TAB","p":"500"},{"id":"MOCOLD","c":"OCOLD","n":"Cold 複方/Cap感冒膠囊","u":"CAP"},{"id":"MOCONS","c":"OCONS","n":"Conslite 秘福 (不可磨粉) 複方","u":"TAB","p":"980"},{"id":"MOCORT","c":"OCORT","n":"Cortisone Acetate 25mg/Tab 乙酸可體松錠","u":"TAB","p":"100"},{"id":"MOCOS","c":"OCOS","n":"Cospanon Flopropione 40mg/Cap 可使保朗","u":"CAP"},{"id":"MOCRET","c":"OCRET","n":"Cretrol 脂瑞妥複方(Ezetimibe+Rosuvastatin)","u":"TAB","p":"30"},{"id":"MOCTM","c":"OCTM","n":"Chlorpheniramine 2mg/Tab CTM 舒敏","u":"TAB"},{"id":"MOCYPR","c":"OCYPR","n":"Cyproheptadine 4mg/Tab Periactin 佩你安","u":"TAB"},{"id":"MODAPA","c":"ODAPA","n":"Dapagliflozin (Forxiga) 10mg 福適佳 10mg/TAB","u":"TAB","p":"28"},{"id":"MODEAN","c":"ODEAN","n":"Mocalm 複方/永康緒","u":"TAB"},{"id":"MODEC","c":"ODEC","n":"Decardron 0.5mg/Tab Dexamethasone 得康錠 Decone","u":"TAB"},{"id":"MODEPA","c":"ODEPA","n":"Depakine Chrono FCT 500mg/Tab帝拔癲 賽諾菲","u":"TAB","p":"30"},{"id":"MODESM","c":"ODESM","n":"Desmopressin 0.1mg/Tab Minirin 沛卜淨","u":"TAB","p":"30"},{"id":"MODEXL","c":"ODEXL","n":"Dexlansoprazole(得喜胃通)Dexilant60mg不可磨粉","u":"CAP","p":"14"},{"id":"MODIAN","c":"ODIAN","n":"Diane 35 21/Box 黛麗安錠","u":"TAB","p":"21"},{"id":"MODICL","c":"ODICL","n":"Diclofenac Potassium Volna K 待可服寧 50mg/Tab","u":"TAB","p":"1000"},{"id":"MODICY","c":"ODICY","n":"Dicyclomine可其而 Coochil 10 mg","u":"TAB","p":"1000"},{"id":"MODIEN","c":"ODIEN","n":"Dienogest(適位紓)Omorose 2mg","u":"TAB","p":"28"},{"id":"MODIG","c":"ODIG","n":"Digoxin 0.25mg/Tab毛地黃(隆我心錠)","u":"TAB"},{"id":"MODIHY","c":"ODIHY","n":"Dihydroergotamine Lesiton 5mg 樂息痛","u":"CAP","p":"30"},{"id":"MODIHYD","c":"ODIHYD","n":"Dihydrochlorothiazide 25mg/Tab Colonraitai 克隆來泰","u":"TAB"},{"id":"MODIL","c":"ODIL","n":"Dilantin 100mg/Cap癲能停","u":"CAP","p":"500"},{"id":"MODILTI","c":"ODILTI","n":"▲180mg 保樂康 Diltiazem (Progor)(不可磨粉)","u":"CAP","p":"28"},{"id":"MODIME","c":"ODIME","n":"Dimethicone 40mg/Tab Kascoal 加斯克兒","u":"TAB"},{"id":"MODIOC","c":"ODIOC","n":"Smecta 舒腹達 3g (Dioctahedral smectite)","u":"PACK","p":"30"},{"id":"MODIPH","c":"ODIPH","n":"Diphenidol HCL 25mg/Tab 制暈效 生達","u":"TAB"},{"id":"MODIPY","c":"ODIPY","n":"Dipyridamole 25mg/Tab Persantin 待匹力達","u":"TAB"},{"id":"MODONEP","c":"ODONEP","n":"Donepezil 內貝思(限神內科)Nepes 10mg/Tab","u":"TAB","p":"28"},{"id":"MODOVA","c":"ODOVA","n":"Dovato 洛瓦梭 (SV、137) (限感染科)複方","u":"TAB","p":"30"},{"id":"MODOXL","c":"ODOXL","n":"Doxazosin SR Xadosin 4mg/Tab薩多心","u":"TAB","p":"700"},{"id":"MODOXY","c":"ODOXY","n":"Doxycycline EMC 100mg/Cap Doxymycin 多喜黴素","u":"CAP"},{"id":"MODULO","c":"ODULO","n":"DULOxetine(萬憂停、Duxetine)(不可磨粉)30mg","u":"CAP","p":"840"},{"id":"MODUO","c":"ODUO","n":"Duodart(多適達)","u":"CAP","p":"30"},{"id":"MODUTA","c":"ODUTA","n":"Dutasteride Avodart 0.5mg/Tab適尿通","u":"TAB","p":"30"},{"id":"MOEDOX","c":"OEDOX","n":"60mg/TabEdoxaban(Lixiana)里先安","u":"TAB","p":"28"},{"id":"MOEDOXA","c":"OEDOXA","n":"▲※30mgEdoxaban(OD30、LixianaOD30)里先安","u":"TAB","p":"100"},{"id":"MOEMB","c":"OEMB","n":"Ethambutol Myambutol 400mg/Tab易復癆","u":"TAB","p":"800"},{"id":"MOEMPA","c":"OEMPA","n":"Empagliflozin (Jardiance) 25mg 恩排糖 30Tab/盒 25mg/TAB","u":"TAB","p":"30"},{"id":"MOENT","c":"OENT","n":"Entecavir Baraclude 0.5mg/Tab貝樂克","u":"TAB","p":"30"},{"id":"MOENTA","c":"OENTA","n":"Entacapone 200mg/Tab 恩克帕 Entapon","u":"TAB","p":"30"},{"id":"MOENTE","c":"OENTE","n":"1mg/TabEntecavir Baraclude 貝樂克","u":"TAB","p":"30"},{"id":"MOENTR","c":"OENTR","n":"Entresto健安心 (Valsartan/51mg +Sacubitril/49mg ) 100mg","u":"TAB","p":"56"},{"id":"MOEPCL","c":"OEPCL","n":"Epclusa 宜譜莎 (不可磨粉)(Sofosbuvir+Velpatasvir) 500mg/tab","u":"TAB","p":"28"},{"id":"MOERGO","c":"OERGO","n":"Ergonovine 0.2mg/Tab 意如宮(Ergometrine)","u":"TAB","p":"500"},{"id":"MOESCI","c":"OESCI","n":"Escitalopram 離憂 Leeyo 10mg/Tab","u":"TAB","p":"840"},{"id":"MOESOM","c":"OESOM","n":"Esomeprazole 40mg/Tab Nexium 耐適恩錠","u":"TAB","p":"980"},{"id":"MOESTRO","c":"OESTRO","n":"Estrogens 0.625mg/Tab 依汝 0.625mg","u":"TAB"},{"id":"MOETOR","c":"OETOR","n":"Etoricoxib Youkoxia 60mg/Tab 息樂炎","u":"TAB","p":"280"},{"id":"MOEXFO","c":"OEXFO","n":"Exforge 複方/Tab 易安穩(5/80)","u":"TAB","p":"28"},{"id":"MOFAMOT","c":"OFAMOT","n":"Famotidine 20mg 法瑪鎮","u":"TAB","p":"500"},{"id":"MOFEBU","c":"OFEBU","n":"Febuxostat Feburic 80mg/Tab福避痛","u":"TAB","p":"840"},{"id":"MOFENOF","c":"OFENOF","n":"Fenofibrate Fenogal 200mg 芬諾克","u":"CAP","p":"30"},{"id":"MOFENOT","c":"OFENOT","n":"Asmatin 2.5mg (Fenoterol) 喘必定 2.5mg/TAB","u":"TAB"},{"id":"MOFEXO","c":"OFEXO","n":"飛敏耐 Fexofenadine 60mg/Tab","u":"TAB"},{"id":"MOFINE","c":"OFINE","n":"Finerenone(Kerendia)(可申達)","u":"TAB"},{"id":"MOFLAVO","c":"OFLAVO","n":"Daflon 達促朗 Flavonoid 1000mg","u":"TAB","p":"18"},{"id":"MOFLUC","c":"OFLUC","n":"Fluconazole 150mg/Cap(12) Diflucan 泰復肯","u":"CAP","p":"12"},{"id":"MOFLUCO","c":"OFLUCO","n":"(50mg)Fluconazole 膠囊劑 膚肯(FLU-D) 50mg/CAP","u":"CAP","p":"100"},{"id":"MOFLUNA","c":"OFLUNA","n":"Flunarizine Suzin 10mg/Cap舒腦","u":"CAP"},{"id":"MOFOL","c":"OFOL","n":"Folic acid 5mg/Tab葉酸 強生","u":"TAB"},{"id":"MOFOSF","c":"OFOSF","n":"Fosfomycin(Monurol) 梅樂黴素 3g/Pack 3g/PACK","u":"PACK","p":"1"},{"id":"MOFURO","c":"OFURO","n":"Furosemide 40mg/Tab Lasix 舒利諾","u":"TAB"},{"id":"MOFUSI","c":"OFUSI","n":"Fusidate (服舒清Fucidin) 250mg (限感染科)","u":"TAB","p":"100"},{"id":"MOGAB","c":"OGAB","n":"Gabapentin Carbatin 100mg 康立定","u":"CAP","p":"100"},{"id":"MOGALM","c":"OGALM","n":"GalvusMet 50/500mg Vildagliptin+Metformin 高糖優美","u":"TAB","p":"56"},{"id":"MOGEST","c":"OGEST","n":"Gestrinone Gestrin 2.5mg/Cap佑汝","u":"CAP","p":"8"},{"id":"MOGIKL","c":"OGIKL","n":"GI Klean腸見淨","u":"PACK","p":"10"},{"id":"MOGINK","c":"OGINK","n":"Ginkgo Biloba 40mg (Ginkgocentrate)杏銀","u":"TAB","p":"500"},{"id":"MOGLIM","c":"OGLIM","n":"Glimepiride Gruned 2mg/Tab達醣定","u":"TAB"},{"id":"MOGLIP","c":"OGLIP","n":"Glipizide 5mg/Tab Minidiab 泌得贊","u":"TAB"},{"id":"MOGLUO","c":"OGLUO","n":"Glucosamine Kudona 250mg/Cap 骨多能","u":"CAP"},{"id":"MOGLY","c":"OGLY","n":"糖順平Glyxambi 25/5mg","u":"TAB","p":"30"},{"id":"MOHAVI","c":"OHAVI","n":"Havina 28粒/片 伴樂娜","u":"TAB","p":"28"},{"id":"MOHERB","c":"OHERB","n":"Diltiazem Cartil 30mg/Tab 卡迪爾","u":"TAB","p":"500"},{"id":"MOIBUP","c":"OIBUP","n":"糖漿劑 Ibuprofen(Idofen) 20mg/ml/60ml 舒抑痛","u":"BOT","p":"1"},{"id":"MOIMDU","c":"OIMDU","n":"Coxine 60mg/Tab Isosorbide 5 mononitrate 冠欣","u":"TAB","p":"30"},{"id":"MOIMI","c":"OIMI","n":"Imipramine 10mg/Tab 靜安","u":"TAB"},{"id":"MOIMIP","c":"OIMIP","n":"25mg/Tab Imipramine 高劑量Tofranil 妥富腦","u":"TAB"},{"id":"MOINA","c":"OINA","n":"INAH 100mg/Tab 異菸鹼醯井","u":"TAB"},{"id":"MOIND1","c":"OIND1","n":"Inderal 10mg/Tab 心律 生達","u":"TAB"},{"id":"MOINDA1","c":"OINDA1","n":"Indapamide INDAP SR 1.5mg/Tab 迅順","u":"TAB"},{"id":"MOINDE","c":"OINDE","n":"Inderal 40mg/Tab propranolol 心康樂","u":"TAB"},{"id":"MOIRON","c":"OIRON","n":"咀嚼錠Iron(三鐵、Suntey)100mg/Tab","u":"TAB"},{"id":"MOIVERM","c":"OIVERM","n":"Ivermectin (絲每妥 Stromectol)自費 3mg/tab","u":"TAB"},{"id":"MOIWEL","c":"OIWEL","n":"Iwell 複方/Tab 宜胃","u":"TAB"},{"id":"MOKBT","c":"OKBT","n":"KBT 複方/Tab 克瀉寧 景德","u":"TAB"},{"id":"MOKCIT","c":"OKCIT","n":"K-Stone Granules 5g 利石通","u":"PACK","p":"100"},{"id":"MOKEF","c":"OKEF","n":"Cephalexin 500mg/Cap Keflex 賜福力欣","u":"CAP"},{"id":"MOKETO","c":"OKETO","n":"Ketotifen 1mg/Cap Zaditen 克治喘","u":"CAP"},{"id":"MOKETOS","c":"OKETOS","n":"Ketoseril 吉多利","u":"TAB","p":"100"},{"id":"MOKREM","c":"OKREM","n":"Kremezin (自費)(4tab/包) 克裏美淨 2g/包","u":"包","p":"84"},{"id":"MOLABE","c":"OLABE","n":"Labetalol 200mg/Tab Labtal 壓血泰","u":"TAB"},{"id":"MOLAC2","c":"OLAC2","n":"Lactulose Lactul 300ml/bot 樂多","u":"BOT","p":"1"},{"id":"MOLACI","c":"OLACI","n":"Lacidipine(Lesyn) 6mg/Tab 樂壓定 6mg/Tab","u":"TAB","p":"300"},{"id":"MOLETR","c":"OLETR","n":"Letrozole2.5mg/Tab Femara 復乳納","u":"TAB","p":"30"},{"id":"MOLEV","c":"OLEV","n":"Levofloxacin 500mg/Tab可樂必妥","u":"TAB","p":"100"},{"id":"MOLEVET","c":"OLEVET","n":"Levetiracetam 500mg Nobelin 意必寧","u":"TAB","p":"60"},{"id":"MOLINA","c":"OLINA","n":"◎糖漸平 Linagliptin(Trajenta) 5mg/Tab 5mg/TAB","u":"TAB","p":"30"},{"id":"MOLINE","c":"OLINE","n":"Linezolid(Zyvox)采福適膜衣錠 600mg/Tab 600mg","u":"TAB","p":"10"},{"id":"MOLINI","c":"OLINI","n":"Linicorz(複方) 理脂膜衣錠 500mg+20mg","u":"TAB","p":"840"},{"id":"MOLOPE","c":"OLOPE","n":"Loperamide(依莫瀉、IMOLEX) 2mg","u":"CAP"},{"id":"MOLORAP","c":"OLORAP","n":"LoraPseudo SR 莫鼻卡持續錠","u":"TAB","p":"700"},{"id":"MOMACR","c":"OMACR","n":"Forlax 腹樂疏 10g (Macrogol 4000)","u":"PACK","p":"20"},{"id":"MOMADOP","c":"OMADOP","n":"Madopar 美道普錠 250mg","u":"TAB"},{"id":"MOMAGN","c":"OMAGN","n":"Magnesium Oxide 250mg/Tab氧化鎂","u":"TAB"},{"id":"MOMAV1","c":"OMAV1","n":"Maviret 艾百樂 140mg/Tab (8週)","u":"TAB","p":"84"},{"id":"MOME","c":"OME","n":"Methylephedrine 25mg/Tab鹽酸甲基麻黃鹼","u":"TAB"},{"id":"MOMECOB","c":"OMECOB","n":"Mecobalamin(彌可保)Methylcobal 500mcg","u":"CAP"},{"id":"MOMELA","c":"OMELA","n":"Melatonin 亞眠靚 2mg Somn Well","u":"TAB","p":"30"},{"id":"MOMEMA","c":"OMEMA","n":"Memantine Exmem 拾憶 10mg/Tab","u":"TAB","p":"28"},{"id":"MOMEP","c":"OMEP","n":"Meptin 50ug/Tab 滅喘淨 大塚","u":"TAB","p":"500"},{"id":"MOMESA","c":"OMESA","n":"Mesalazinum Asacol 800mg 阿腸克錠","u":"TAB","p":"60"},{"id":"MOMESAL","c":"OMESAL","n":"1600mg Mesalazine(阿腸克、Asacol)(不可磨粉)","u":"TAB","p":"60"},{"id":"MOMET","c":"OMET","n":"Metformin 500mg/Tab 美克糖 (Ankomin)","u":"TAB","p":"980"},{"id":"MOMETF","c":"OMETF","n":"立克醣 Glucomin Metformin XR 500mg/Tab","u":"TAB","p":"500"},{"id":"MOMETHI","c":"OMETHI","n":"Methimazole(利甲)Lica 5mg","u":"TAB"},{"id":"MOMETR","c":"OMETR","n":"Metronidazole 膠囊 (Tolizole德利治癒) 250mg","u":"CAP"},{"id":"MOMEX","c":"OMEX","n":"Mexitil 100mg/Cap 脈律循","u":"CAP","p":"500"},{"id":"MOMIDO","c":"OMIDO","n":"Midodrine Midorine 2.5mg 邁妥林","u":"TAB","p":"500"},{"id":"MOMINO","c":"OMINO","n":"Minoxidil 洛寧Loniten 10mg","u":"TAB","p":"100"},{"id":"MOMIRAB","c":"OMIRAB","n":"C 50mg (貝坦利 Betmiga) (不可磨粉) 50mg/TAB","u":"TAB","p":"28"},{"id":"MOMIRT","c":"OMIRT","n":"Mirtazapine U zepine 30mg/Tab 彌鬱停","u":"TAB","p":"30"},{"id":"MOMIYA","c":"OMIYA","n":"Miyarisan BM 40mg/Pack 妙利散","u":"PACK","p":"630"},{"id":"MOMONT","c":"OMONT","n":"Montelukast(Singulair) 10mg/Tab 欣流","u":"TAB","p":"28"},{"id":"MOMOSA","c":"OMOSA","n":"Mosapride Mozapry 5mg/Tab 胃默適","u":"TAB","p":"840"},{"id":"MOMOXI","c":"OMOXI","n":"Moxifloxacin Mosflow 400mg/Tab 摩斯羅","u":"TAB","p":"30"},{"id":"MOMTX","c":"OMTX","n":"Methotrexate 2.5mg/Tab MTX 治善錠","u":"TAB","p":"100"},{"id":"MONAPRO","c":"ONAPRO","n":"Naproxen(Proxen)珀拿舒 375mg/Tab 375mg/CAP","u":"TAB","p":"100"},{"id":"MONEBI","c":"ONEBI","n":"Nebivolol (Nebipress ) 舒爾脈 5mg/Tab","u":"TAB","p":"1000"},{"id":"MONEMO","c":"ONEMO","n":"Nemonoxacin (Taigexyn)太捷信 250mg/CAP","u":"CAP","p":"20"},{"id":"MONIC21","c":"ONIC21","n":"Nicotine 2mg/Tab Nicorette 尼古清薄荷咀嚼錠","u":"TAB","p":"105"},{"id":"MONICA","c":"ONICA","n":"Nicametate 50mg/Tab Sanyl 暢力","u":"TAB"},{"id":"MONICO4","c":"ONICO4","n":"4mg Nicotine (Nicorette) 戒菸樂口含錠","u":"TAB"},{"id":"MONICOR","c":"ONICOR","n":"Nirandil Nicorandil 5mg/Tab 利可心","u":"TAB"},{"id":"MONIFE","c":"ONIFE","n":"Nifedipine 10mg/Cap Adalat 心福","u":"CAP"},{"id":"MONIFED","c":"ONIFED","n":"Nifedipine Adalat 30mg/Tab 恆脈循(280)","u":"TAB","p":"280"},{"id":"MONOR","c":"ONOR","n":"Norvasc 5mg/Tab Amlodipine 脈優","u":"TAB"},{"id":"MONTG","c":"ONTG","n":"NTG Nitroglycerin 0.6mg/Tab 耐絞寧 派德","u":"TAB"},{"id":"MONYST","c":"ONYST","n":"Nystatin 100000IU/ml(24) 健亞生技 滅菌靈","u":"CC","p":"24"},{"id":"MOODEF","c":"OODEF","n":"Odefsey 安以斯25mg 複方","u":"TAB"},{"id":"MOOLME","c":"OOLME","n":"Olmesartan(優穩壓、Olsaa) 20mg","u":"TAB","p":"700"},{"id":"MOOMEP","c":"OOMEP","n":"Omeprazole(瘍寧)Omezol 20mg不可磨粉","u":"CAP","p":"840"},{"id":"MOOSEL","c":"OOSEL","n":"Oseltamivir 75mg/Cap Tamiflu 羅氏","u":"CAP","p":"10"},{"id":"MOOXCA","c":"OOXCA","n":"Oxcarbazepine 300mg/Tab Trileptal 除癲達","u":"TAB","p":"50"},{"id":"MOOXYB","c":"OOXYB","n":"Oxybutynin(Oxbu) 5mg 歐舒 5mg","u":"TAB","p":"280"},{"id":"MOPAND","c":"OPAND","n":"錠劑Acetaminophen(愛舒疼)Acetal 500mg","u":"TAB","p":"980"},{"id":"MOPANDS","c":"OPANDS","n":"Acetaminophen Syrup安佳熱 24mg/1ml,60ml/Bot Anti phen","u":"CC","p":"60"},{"id":"MOPANTO","c":"OPANTO","n":"Pantoprazole 40mg (不可磨粉)平潰","u":"TAB","p":"980"},{"id":"MOPARO","c":"OPARO","n":"Paroxetine 20mg/Tab Setine 除憂定","u":"TAB","p":"840"},{"id":"MOPAXL","c":"OPAXL","n":"Paxlovid 複方(150mg+100mg) 150mg+100mg","u":"BOX"},{"id":"MOPEAC","c":"OPEAC","n":"Peace syrup 60ml/Bot 鼻福","u":"CC","p":"60"},{"id":"MOPENTO","c":"OPENTO","n":"Pentoxifylline(循妥斯Pentop)(不可磨粉)400mg","u":"TAB","p":"1000"},{"id":"MOPIN","c":"OPIN","n":"Pinaverium(抒暢、Su-chung)","u":"TAB","p":"20"},{"id":"MOPIO","c":"OPIO","n":"Pioglitazone(泌特穩)Glitis 30mg","u":"TAB","p":"600"},{"id":"MOPIRA","c":"OPIRA","n":"Piracetam 錠劑 (欣坦 Syntam) 1.2g","u":"TAB"},{"id":"MOPITA","c":"OPITA","n":"Pitavastatin (Zulitor) 4mg/tab 平脂 4mg/TAB","u":"TAB","p":"560"},{"id":"MOPLAQ","c":"OPLAQ","n":"Hydroquine 200mg/Tab (瘡寧Hydroxychloroquine)","u":"TAB"},{"id":"MOPOTAS","c":"OPOTAS","n":"Potassium Gluconate(K-Glu) 鉀補 312mg/ml","u":"BOT","p":"60"},{"id":"MOPRAV","c":"OPRAV","n":"Pravafen (普脂芬)","u":"CAP","p":"30"},{"id":"MOPRE","c":"OPRE","n":"▲◎錠劑Prednisolone(康速龍)Compesolon 5mg","u":"TAB","p":"100"},{"id":"MOPREG","c":"OPREG","n":"Pregabalin(萊瑞康)Lygaba 75mg","u":"CAP","p":"56"},{"id":"MOPRI","c":"OPRI","n":"Primperan 5mg/Tab Metoclopramide 胃明朗","u":"TAB"},{"id":"MOPROCH","c":"OPROCH","n":"Prochlorperazine 5mg/Tab Novamine 蘋果酸丙氯陪拉辛錠","u":"TAB"},{"id":"MOPROPA","c":"OPROPA","n":"Propafenone Phymorm 150mg/Tab 律諾","u":"TAB","p":"840"},{"id":"MOPROPY","c":"OPROPY","n":"Propylthiouracil 50mg/Tab Procil 樸樂彼","u":"TAB"},{"id":"MOPROV","c":"OPROV","n":"Provera 5mg/Tab Medroxprogesterone 普維拉錠 普強","u":"TAB"},{"id":"MOPYRA","c":"OPYRA","n":"Pyrazinamide 500mg/Tab 比井羧胺","u":"TAB"},{"id":"MOPYRI","c":"OPYRI","n":"Pyridostigmine (Antilon) 60mg/Tab 肌立健","u":"TAB"},{"id":"MOQTE","c":"OQTE","n":"Qtern 控糖穩(複方)","u":"TAB","p":"28"},{"id":"MOQUE200","c":"OQUE200","n":"Quetiapine 200mg/Tab Quiapine 快安平","u":"TAB","p":"100"},{"id":"MOQUE25","c":"OQUE25","n":"▲25mg Quetiapine 25mg/Tab Quepine 瑰樂平","u":"TAB","p":"500"},{"id":"MORALO","c":"ORALO","n":"Raloxifene(Evista) 60mg/Tab 鈣穩","u":"TAB","p":"28"},{"id":"MOREPA","c":"OREPA","n":"Repaglinide1mg/Tab 柔醣","u":"TAB","p":"900"},{"id":"MORIFAB","c":"ORIFAB","n":"Mycobutin 淨核 (Rifabutin)150mg (限胸內.感染科)","u":"CAP","p":"30"},{"id":"MORIFAM","c":"ORIFAM","n":"300mg Rifampicin (RIF) 立汎黴素 (Rifamycin) 300mg/CAP","u":"CAP"},{"id":"MORIFIN","c":"ORIFIN","n":"Rina(利肺片裝)(胸內、感染科)(INAH 150mg+RIF 300mg)","u":"TAB","p":"300"},{"id":"MORISP","c":"ORISP","n":"Risperidone 2mg 瑞波","u":"TAB","p":"100"},{"id":"MORIVA","c":"ORIVA","n":"1.5mg Rivastigmine (憶思能Exelon) 1.5mg/Cap","u":"CAP","p":"28"},{"id":"MORIVAR","c":"ORIVAR","n":"▲※(橘)15mg Rivaroxaban(拜瑞妥15mg、Xarelto15mg)","u":"TAB","p":"100"},{"id":"MORIVARO","c":"ORIVARO","n":"※▲20mg Rivaroxaban (Xarelto) 拜瑞妥","u":"TAB","p":"100"},{"id":"MORIVAS","c":"ORIVAS","n":"▲3mg Rivastigmine(憶思能3mg)Exelon(限科)(不可磨粉)","u":"CAP","p":"28"},{"id":"MOROPI2","c":"OROPI2","n":"▲2mg Ropinirole PD (Requip) 力必平(不可磨粉) 2mg/TAB","u":"TAB","p":"28"},{"id":"MOROSU","c":"OROSU","n":"Rosuvastatin Crestor 10mg/Tab 冠脂妥 10mg/Tab","u":"TAB","p":"28"},{"id":"MOSAXA","c":"OSAXA","n":"Saxagliptin Onglyza 5mg/Tab 昂格莎","u":"TAB","p":"28"},{"id":"MOSECO","c":"OSECO","n":"Secorine 120ml/Bot 息咳寧 晟德","u":"CC","p":"120"},{"id":"MOSEMAG","c":"OSEMAG","n":"▲7mg(自費) Rybelsus瑞倍適 Semaglutid 30tab/box","u":"TAB","p":"30"},{"id":"MOSEMAGL","c":"OSEMAGL","n":"錠劑14mg Semaglutide (Rybelsus、瑞倍適)","u":"TAB","p":"30"},{"id":"MOSENNO","c":"OSENNO","n":"Sennapur(Sennoside A+B )12.5mg 清立飄 12.5mg/Tab","u":"TAB"},{"id":"MOSERT","c":"OSERT","n":"Sertraline(克憂寧、Purtraline)50mg","u":"TAB","p":"600"},{"id":"MOSEV1","c":"OSEV1","n":"Sevelamer (自費)磷減樂(Renvela) 800mg/包","u":"包","p":"90"},{"id":"MOSEVIK1","c":"OSEVIK1","n":"▲◎(紫)(Sevikar、舒脈康)複方(AML 5mg+OLM 40mg)","u":"TAB","p":"28"},{"id":"MOSEVIKA","c":"OSEVIKA","n":"(降壓安)Amlobin-O複方(AML 5mg+OLM 40mg)","u":"TAB","p":"840"},{"id":"MOSEVIKH","c":"OSEVIKH","n":"▲◎Sevikar 舒脈優複方 5/20/12.5mg 5/20/12.5mg","u":"TAB","p":"28"},{"id":"MOSEVIN","c":"OSEVIN","n":"Sevina 28粒/片 (詩維娜)","u":"TAB","p":"28"},{"id":"MOSILD","c":"OSILD","n":"Sildenafil(威而鋼、Viagra)(自費)100mg/tab","u":"TAB","p":"4"},{"id":"MOSILOD","c":"OSILOD","n":"Silodosin 優列扶 (URIEF) 8mg/Tab","u":"TAB","p":"280"},{"id":"MOSILY","c":"OSILY","n":"Silymarin (信美寧 Silima)150mg/Cap","u":"CAP","p":"1000"},{"id":"MOSLIP","c":"OSLIP","n":"SlipFeel (自費)45ml/Bot 可樂舒 45mL/BOT","u":"BOT","p":"1"},{"id":"MOSODI","c":"OSODI","n":"Sodium Bicarbonate 600mg 碳酸氫鈉","u":"TAB"},{"id":"MOSODIC","c":"OSODIC","n":"Sodicon-G (複方)嗽必康治 複方","u":"TAB","p":"500"},{"id":"MOSOL","c":"OSOL","n":"Solaxin 200mg/Tab 舒肉筋新","u":"TAB"},{"id":"MOSPIR","c":"OSPIR","n":"Spironolactone(蘇拉通)Spirotone 25mg","u":"TAB"},{"id":"MOSTAZ","c":"OSTAZ","n":"Stazyme F.C 複方/Tab 速泰消 生達","u":"TAB","p":"600"},{"id":"MOSTR","c":"OSTR","n":"Strocaine 複方/Tab 息痛佳音 衛材","u":"TAB"},{"id":"MOSUCA","c":"OSUCA","n":"Sucralfate Suspension 1g/10ml/bag 保胃","u":"PACK","p":"40"},{"id":"MOSUL","c":"OSUL","n":"Sulpiride (Sunpylon) 舒必朗 50mg","u":"TAB"},{"id":"MOSULF","c":"OSULF","n":"Sulfasalazine 500mg/Tab Salazine 撒樂","u":"TAB","p":"500"},{"id":"MOTADA","c":"OTADA","n":"Tadalafil (自費) 健力仕 5mg (NicePower)","u":"TAB","p":"30"},{"id":"MOTAMO","c":"OTAMO","n":"Tamoxifen 10mg/Tab 諾瓦得士 Zeneca","u":"TAB","p":"30"},{"id":"MOTAMSU","c":"OTAMSU","n":"▲◎Tamsulosin 速流通 0.2mg(不可磨粉)","u":"CAP","p":"840"},{"id":"MOTENOA","c":"OTENOA","n":"韋立得Tenofovir alafenamide(Vemlidy) 25mg 25mg/TAB","u":"TAB","p":"30"},{"id":"MOTENOF","c":"OTENOF","n":"Tenofovir Viread 300mg/Tab 惠立妥","u":"TAB","p":"30"},{"id":"MOTENOX","c":"OTENOX","n":"Tenoxicam 10mg/tab 舒痛定","u":"TAB"},{"id":"MOTERB","c":"OTERB","n":"Terbinafine(Fungitech) 250mg/Tab 黴特克舒","u":"TAB","p":"140"},{"id":"MOTHEOP","c":"OTHEOP","n":"Thoin喘克 (Theophylline) 125mg(不可磨粉)","u":"CAP"},{"id":"MOTHYR","c":"OTHYR","n":"Eltroxin 50mcg/Tab Thyroxine 昂特欣 葛蘭素","u":"TAB","p":"100"},{"id":"MOTOLP","c":"OTOLP","n":"Tolperisone Topee 150mg/Tab 肌鬆定","u":"TAB"},{"id":"MOTOLV","c":"OTOLV","n":"Tolvaptan(Jinarc)佳腎康 (腎臟科)","u":"TAB","p":"56"},{"id":"MOTORS","c":"OTORS","n":"Torsemide (Torsix) 5mg 妥速適 5mg/Tab","u":"TAB","p":"980"},{"id":"MOTRAA","c":"OTRAA","n":"Tranexamic Acid 250mg/Cap Transamin 斷血炎","u":"CAP","p":"500"},{"id":"MOTRAZ","c":"OTRAZ","n":"Trazodone 50mg/Tab Mesyrel 杏緩妥","u":"TAB"},{"id":"MOTRIH","c":"OTRIH","n":"Trihexyphenidyl Switane 2mg 瑞丹","u":"TAB"},{"id":"MOTRIU","c":"OTRIU","n":"Triumeq 三恩美 複方","u":"TAB"},{"id":"MOTRU","c":"OTRU","n":"Truvada(舒發泰)445mg/Tab","u":"TAB"},{"id":"MOUROT","c":"OUROT","n":"Urotrol Propiverine 15mg/Tab 優合","u":"TAB","p":"140"},{"id":"MOURSO","c":"OURSO","n":"Ursodeoxycholic Acid 100mg/Tab Uliden 優利膽","u":"TAB"},{"id":"MOUTRO","c":"OUTRO","n":"Utrogestan 100mg/Cap 優潔通","u":"CAP","p":"90"},{"id":"MOVAL160","c":"OVAL160","n":"Valsartan 160mg/Tab Diovan 得安穩","u":"TAB"},{"id":"MOVALA","c":"OVALA","n":"Valaciclovir 500mg Valtrex 袪疹易(42)","u":"TAB","p":"42"},{"id":"MOVALP","c":"OVALP","n":"Valproate 液劑 Hecalis 8g/40ml/Bot 息癲適Depakine","u":"CC","p":"40"},{"id":"MOVANC","c":"OVANC","n":"膠囊劑_Vancomycin 125mg 凡可復 Vancover","u":"CAP","p":"40"},{"id":"MOVARE","c":"OVARE","n":"0.5mg/TabVarenicline Champix 戒必適","u":"TAB","p":"11"},{"id":"MOVAREN","c":"OVAREN","n":"Varenicline 高劑量Champix 1mg/Tab戒必適","u":"TAB","p":"56"},{"id":"MOVENL","c":"OVENL","n":"Venlafaxine Rafax 75mg/Cap 蘿菲思","u":"CAP","p":"28"},{"id":"MOVERAP","c":"OVERAP","n":"Verapamil(心舒平、Isoptin) 240mg不可磨粉","u":"TAB","p":"30"},{"id":"MOVIGA","c":"OVIGA","n":"Vigabatrin500mg/Tab Sabril 赦癲易膜衣錠","u":"TAB"},{"id":"MOVITB","c":"OVITB","n":"Actibest 活杏必 複方/Tab","u":"TAB"},{"id":"MOVITB6","c":"OVITB6","n":"Vit B6 50mg/Tab 維六素","u":"TAB"},{"id":"MOVITBC","c":"OVITBC","n":"日方活力康糖衣錠 120粒/Bot","u":"BOT","p":"1"},{"id":"MOVORT","c":"OVORT","n":"Vortioxetine(Brintellix)敏特思 5mg/tab","u":"TAB","p":"28"},{"id":"MOWARF","c":"OWARF","n":"5mg Warfarin (Cofarin) 可化凝(抗凝血劑)","u":"TAB"},{"id":"MOWARFA","c":"OWARFA","n":"※(粉紅)1mg Warfarin (Cofarin) 可化凝(抗凝血劑) 1mg/Tab","u":"CAP"},{"id":"MOXIGD","c":"OXIGD","n":"Xigduo釋多糖 10/1000mg不可磨粉(Dapagliflozina+Metformin)","u":"TAB","p":"56"},{"id":"MOZITH","c":"OZITH","n":"Aziciin 錠劑 (侒舒芯亞 Azithromycin) 250mg","u":"TAB","p":"6"}],"staff":["郁晨","永瑞","荃方","美屏","詩霈","立瑄","郁騰","聖棻","進鴻","亦筠","蕙鈴","朕煇"]};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS = {get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const SS = {get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}},del(k){try{sessionStorage.removeItem(k)}catch(e){}}};
+const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 3200); };
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const hms = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
+const rid = () => Math.random().toString(36).slice(2, 9);
+const filled = v => v !== null && v !== undefined && v !== '';
+function confirmBox(msg) { return new Promise(res => { $('cfmT').textContent = msg; $('cfm').classList.add('on'); const done = v => { $('cfm').classList.remove('on'); res(v); }; $('cfmY').onclick = () => done(true); $('cfmN').onclick = () => done(false); }); }
+
+// ---------- API ----------
+let API = (typeof API_URL === 'string' && API_URL.trim()) || LS.get('inv.api') || '';
+async function api(body) {
+  if (!API) throw new Error('尚未設定資料庫網址');
+  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' });
+  let j; try { j = await r.json(); } catch (e) { throw new Error('資料庫回應格式錯誤，請確認網址與部署權限'); }
+  if (!j.ok) throw new Error(j.error || '資料庫錯誤');
+  return j;
+}
+$('apiSave').onclick = async () => {
+  const u = $('apiIn').value.trim(); if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(u) && !/^http:\/\/localhost/.test(u)) return toast('網址格式不對，應以 https://script.google.com/ 開頭');
+  const old = API; API = u;
+  try { await api({ action: 'ping' }); LS.set('inv.api', u); toast('連線成功'); $('setup').hidden = true; await loadCfg(); route(); }
+  catch (e) { API = old; toast('連線失敗：' + e.message); }
+};
+
+// ---------- config ----------
+const DEF = { staff: DATA.staff.slice(), zones: [{ id: 'zA', name: 'A區', ids: [] }, { id: 'zB', name: 'B區', ids: [] }], custom: [], baseExtra: [] };
+let cfg = Object.assign(structuredClone(DEF), LS.get('inv.cfg') || {});
+const MASTER = DATA.master;
+let byId = new Map();
+const rebuild = () => { byId = new Map([...MASTER, ...cfg.custom].map(d => [d.id, d])); };
+rebuild();
+const listItems = id => id === 'base' ? [...MASTER, ...cfg.baseExtra.map(x => byId.get(x)).filter(Boolean)] : (cfg.zones.find(z => z.id === id)?.ids || []).map(x => byId.get(x)).filter(Boolean);
+const listName = id => id === 'base' ? '全部藥品' : (cfg.zones.find(z => z.id === id)?.name || '（已刪除的區域）');
+const allLists = () => [...cfg.zones.map(z => z.id), 'base'];
+async function loadCfg() {
+  if (!API) return;
+  try { const j = await api({ action: 'config' }); if (j.cfg) { cfg = Object.assign(structuredClone(DEF), j.cfg); LS.set('inv.cfg', cfg); rebuild(); } }
+  catch (e) { setSync('無法讀取設定：' + e.message, true); }
+}
+let cfgTimer = null;
+function saveCfg() {
+  LS.set('inv.cfg', cfg); rebuild();
+  clearTimeout(cfgTimer);
+  cfgTimer = setTimeout(async () => { try { await api({ action: 'saveConfig', pw: pw(), cfg }); toast('設定已儲存'); } catch (e) { toast('設定儲存失敗：' + e.message); } }, 800);
+}
+
+// ---------- counting state (one record per date + list + staff) ----------
+const st = { date: today(), sel: LS.get('inv.sel') || [], who: LS.get('inv.who') || '', zone: null };
+const C = new Map();
+const dirty = new Set(LS.get('inv.dirty') || []);
+const keyOf = l => st.date + '|' + l + '|' + st.who;
+const recOf = l => { const k = keyOf(l); if (!C.has(k)) { const c = LS.get('inv.c.' + k) || {}; C.set(k, { q: c.q || {}, n: c.n || {}, status: c.status || '', locked: !!c.locked, submittedAt: c.submittedAt || '' }); } return C.get(k); };
+const persist = k => { LS.set('inv.c.' + k, C.get(k)); LS.set('inv.dirty', [...dirty]); };
+const stat = (l, rec) => { const it = listItems(l), c = rec || recOf(l); return [it.filter(d => filled(c.q[d.id])).length, it.length]; };
+const validSel = () => { st.sel = st.sel.filter(id => id === 'base' || cfg.zones.some(z => z.id === id)); };
+function setSync(m, warn) { $('sync').textContent = m; $('sync').classList.toggle('warn', !!warn); }
+
+async function loadMine() {
+  if (!st.who || !API) return;
+  const who = st.who, date = st.date;
+  try {
+    const j = await api({ action: 'mine', date, staff: who });
+    if (who !== st.who || date !== st.date) return;
+    for (const r of j.records) {
+      const k = r.key, cur = recOf(r.list);
+      if (r.locked || !dirty.has(k)) { cur.q = r.q || {}; cur.n = r.n || {}; if (r.locked) dirty.delete(k); }
+      cur.status = r.status; cur.locked = r.locked; cur.submittedAt = r.submittedAt; persist(k);
+    }
+    setSync(dirty.size ? `有 ${dirty.size} 筆尚未上傳…` : '已與資料庫同步 ' + hms());
+    renderTop(); renderRows(); if (dirty.size) syncSoon(100);
+  } catch (e) { setSync('無法連線資料庫，數量先存在這台裝置：' + e.message, true); }
+}
+function put(l, f, id, v) {
+  const c = recOf(l); if (c.locked) return;
+  c[f][id] = v; const k = keyOf(l); dirty.add(k); persist(k); syncSoon(1200);
+}
+let syncT = null, syncing = false;
+const syncSoon = ms => { clearTimeout(syncT); syncT = setTimeout(sync, ms); };
+async function sync() {
+  if (syncing) return syncSoon(800);
+  if (!dirty.size) return;
+  if (!API) return setSync('尚未設定資料庫，數量只存在這台裝置', true);
+  syncing = true; setSync('儲存中…');
+  let err = null;
+  for (const k of [...dirty]) {
+    const [date, list, staff] = k.split('|'), c = C.get(k) || LS.get('inv.c.' + k); if (!c) { dirty.delete(k); continue; }
+    const [d, t] = stat(list, c);
+    try {
+      const j = await api({ action: 'save', date, list, staff, listName: listName(list), q: c.q, n: c.n, done: d, total: t });
+      dirty.delete(k); c.status = j.record.status; persist(k);
+    } catch (e) {
+      err = e;
+      if (/鎖定/.test(e.message)) { dirty.delete(k); c.locked = true; persist(k); loadMine(); }
+    }
+  }
+  LS.set('inv.dirty', [...dirty]); syncing = false;
+  if (err) { setSync('儲存失敗，會自動重試：' + err.message, true); if (dirty.size) syncSoon(15000); }
+  else setSync('已自動儲存 ' + hms());
+  renderTop(); progress();
+}
+window.addEventListener('online', () => syncSoon(200));
+
+// ---------- count view ----------
+function renderTop() {
+  const w = $('who'); w.innerHTML = '<option value="">— 請選擇你的名字 —</option>' + cfg.staff.map(s => `<option>${esc(s)}</option>`).join('');
+  if (st.who && !cfg.staff.includes(st.who)) st.who = ''; w.value = st.who;
+  validSel();
+  $('zsel').innerHTML = allLists().map(id => { const [d, t] = stat(id), c = recOf(id); return `<button data-l="${esc(id)}" aria-pressed="${st.sel.includes(id)}" class="${t && d === t ? 'full' : ''}">${esc(listName(id))}<small>${c.locked ? '🔒 已送出' : c.status === '已送出' ? `已送出 ${d}/${t}` : `${d} / ${t}${t && d === t ? ' ✓' : ''}`}</small></button>`; }).join('');
+}
+function renderRows() {
+  if (!st.who) { $('rows').innerHTML = '<div class="empty">請先在上方選擇你的名字（盤點人員）。</div>'; return progress(); }
+  if (!st.sel.length) { $('rows').innerHTML = '<div class="empty">請選擇你負責盤點的區域（可複選）。</div>'; return progress(); }
+  const term = $('q').value.trim().toLowerCase(), only = $('onlyEmpty').checked;
+  $('rows').innerHTML = st.sel.map(l => {
+    const items = listItems(l), c = recOf(l), [d, t] = stat(l), lk = c.locked;
+    const show = items.map((x, i) => [x, i + 1]).filter(([x]) => (!term || [x.n, x.g, x.c].join(' ').toLowerCase().includes(term)) && (!only || !filled(c.q[x.id])));
+    const head = `<div class="zh${lk ? ' lk' : ''}" data-h="${esc(l)}"><b>${esc(listName(l))}${lk ? `　🔒 已於 ${esc(c.submittedAt.slice(5, 16))} 送出` : c.status === '已送出' ? `　✓ 已送出（仍可修改）` : c.status === '送出後修改' ? '　送出後有修改，請再按一次送出' : ''}</b><span><span class="zc">${d} / ${t}</span><span class="mini"><i style="width:${t ? d / t * 100 : 0}%"></i></span></span></div>`;
+    const body = show.map(([x, i]) => { const v = c.q[x.id], n = c.n[x.id];
+      return `<div class="r${filled(v) ? ' done' : ''}" data-l="${esc(l)}" data-id="${esc(x.id)}"><div class="no">${i}</div><div><div class="nm">${esc(x.n)}${x.cu ? '<span class="tag">新增</span>' : ''}</div><div class="gn">${esc([x.g, x.c, x.u].filter(Boolean).join(' · '))}</div></div><input class="q" inputmode="decimal" enterkeyhint="next" aria-label="${esc(x.n)} 數量" value="${esc(filled(v) ? v : '')}" placeholder="數量"${lk ? ' disabled' : ''}><input class="note" placeholder="備註" value="${esc(n || '')}"${n ? '' : ' hidden'}${lk ? ' disabled' : ''}></div>`; }).join('');
+    return head + (body || `<div class="empty">${items.length ? (only ? '本區已全部填寫 ✓' : '沒有符合的藥品') : '這一區還沒有藥品，請管理者到「藥品分區設定」加入。'}</div>`);
+  }).join('');
+  progress();
+}
+function progress() {
+  let D = 0, T = 0;
+  for (const l of (st.who ? st.sel : [])) { const [d, t] = stat(l); D += d; T += t; const h = $('rows').querySelector(`[data-h="${CSS.escape(l)}"]`); if (h) { h.querySelector('.zc').textContent = `${d} / ${t}`; h.querySelector('.mini i').style.width = (t ? d / t * 100 : 0) + '%'; } }
+  const pc = T ? Math.floor(D / T * 100) : 0;
+  $('pdone').textContent = D; $('ptot').textContent = T; $('ppc').textContent = pc + '%';
+  $('pbar').style.width = (T ? D / T * 100 : 0) + '%'; $('pwrap').setAttribute('aria-valuenow', pc);
+  $('pleft').textContent = !T ? '' : D === T ? '已全部填寫，可以送出' : `還剩 ${T - D} 項`;
+  for (const b of $('zsel').children) { const [d, t] = stat(b.dataset.l), c = recOf(b.dataset.l); if (!c.locked && c.status !== '已送出') b.querySelector('small').textContent = `${d} / ${t}${t && d === t ? ' ✓' : ''}`; b.classList.toggle('full', !!t && d === t); }
+}
+$('zsel').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const l = b.dataset.l;
+  if (l === 'base') st.sel = st.sel.includes('base') ? [] : ['base'];
+  else { st.sel = st.sel.filter(x => x !== 'base'); st.sel = st.sel.includes(l) ? st.sel.filter(x => x !== l) : [...st.sel, l]; st.sel.sort((a, b) => cfg.zones.findIndex(z => z.id === a) - cfg.zones.findIndex(z => z.id === b)); }
+  LS.set('inv.sel', st.sel); renderTop(); renderRows();
+});
+$('rows').addEventListener('input', e => {
+  const r = e.target.closest('.r'); if (!r) return;
+  if (e.target.classList.contains('q')) {
+    const raw = e.target.value.trim(), num = raw === '' ? null : (isFinite(+raw) ? +raw : raw);
+    put(r.dataset.l, 'q', r.dataset.id, num); r.classList.toggle('done', num !== null); progress();
+  } else put(r.dataset.l, 'n', r.dataset.id, e.target.value);
+});
+$('rows').addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target.classList.contains('q')) return; e.preventDefault(); const qs = [...$('rows').querySelectorAll('.q:not(:disabled)')]; (qs[qs.indexOf(e.target) + 1] || e.target).focus(); });
+$('rows').addEventListener('click', e => { const r = e.target.closest('.r'); if (r && e.target.closest('.nm')) { const n = r.querySelector('.note'); if (n.disabled) return; n.hidden = !n.hidden || !!n.value; if (!n.hidden) n.focus(); } });
+$('date').addEventListener('change', () => { st.date = $('date').value || today(); renderTop(); renderRows(); loadMine(); });
+$('who').addEventListener('change', () => { st.who = $('who').value; LS.set('inv.who', st.who); renderTop(); renderRows(); loadMine(); });
+$('q').addEventListener('input', renderRows); $('onlyEmpty').addEventListener('change', renderRows);
+
+// add drug
+$('addBtn').onclick = () => {
+  $('dForm').reset();
+  const opts = st.sel.length ? st.sel : allLists();
+  $('dTo').innerHTML = opts.map(l => `<option value="${esc(l)}">${esc(listName(l))}（排在最後）</option>`).join('') + '<option value="">只加入總藥品名單</option>';
+  $('dlg').classList.add('on'); $('dN').focus();
+};
+$('dCancel').onclick = () => $('dlg').classList.remove('on');
+$('dForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const d = { id: 'C' + rid(), n: $('dN').value.trim(), g: $('dG').value.trim(), u: $('dU').value.trim(), cu: 1 }; if (!d.n) return;
+  const to = $('dTo').value;
+  try { const j = await api({ action: 'addCustom', drug: d, to }); cfg = Object.assign(structuredClone(DEF), j.cfg); LS.set('inv.cfg', cfg); rebuild(); }
+  catch (err) { return toast('新增失敗：' + err.message); }
+  $('dlg').classList.remove('on'); renderTop(); renderRows(); toast('已新增「' + d.n + '」');
+});
+
+// submit
+$('subBtn').onclick = () => {
+  if (!st.who) { toast('請先選擇盤點人員'); return $('who').focus(); }
+  const ls = st.sel.filter(l => !recOf(l).locked);
+  if (!ls.length) return toast(st.sel.length ? '選取的區域都已送出並鎖定' : '請先選擇盤點區域');
+  $('sList').innerHTML = ls.map(l => { const [d, t] = stat(l); return `<div><b>${esc(listName(l))}</b><span>${d} / ${t} 項${d < t ? ` <span class="w">還有 ${t - d} 項未填</span>` : ' ✓'}</span></div>`; }).join('') + `<div><span>盤點人員</span><b>${esc(st.who)}</b></div>`;
+  $('sdlg').classList.add('on');
+};
+$('sCancel').onclick = () => $('sdlg').classList.remove('on');
+$('sGo').onclick = async () => {
+  const ls = st.sel.filter(l => !recOf(l).locked), lock = $('sLock').checked;
+  $('sGo').disabled = true; $('sGo').textContent = '送出中…';
+  try {
+    clearTimeout(syncT); await sync();
+    const parts = ls.map(l => { const c = recOf(l), items = listItems(l), [d, t] = stat(l);
+      return { list: l, listName: listName(l), q: c.q, n: c.n, done: d, total: t, rows: items.map((x, i) => [i + 1, x.c || '自訂', x.n, x.u || '', filled(c.q[x.id]) ? c.q[x.id] : '', c.n[x.id] || '']) }; });
+    const j = await api({ action: 'submit', date: st.date, staff: st.who, lock, parts });
+    for (const r of j.records) { const c = recOf(r.list); c.status = r.status; c.locked = r.locked; c.submittedAt = r.submittedAt; dirty.delete(r.key); persist(r.key); }
+    $('sdlg').classList.remove('on'); toast(`已送出 ${ls.map(listName).join('、')}`); setSync('已送出 ' + hms());
+    renderTop(); renderRows();
+  } catch (e) { toast('送出失敗：' + e.message); }
+  finally { $('sGo').disabled = false; $('sGo').textContent = '確認送出'; }
+};
+
+// ---------- admin ----------
+const pw = () => SS.get('inv.pw') || '';
+$('loginF').addEventListener('submit', async e => {
+  e.preventDefault(); const p = $('pwIn').value;
+  try { await api({ action: 'login', pw: p }); SS.set('inv.pw', p); $('pwIn').value = ''; route(); }
+  catch (err) { toast(err.message); }
+});
+$('logout').onclick = () => { SS.del('inv.pw'); location.hash = '#count'; };
+let A = { date: today(), recs: [], timer: null };
+const badge = (s) => ({ '未開始': 'b0', '進行中': 'b1', '已送出': 'b2', '已送出 🔒': 'b2', '送出後修改': 'b3' }[s] || 'b0');
+const recStatus = (r, d) => r.locked ? '已送出 🔒' : r.status === '已送出' ? '已送出' : r.status === '送出後修改' ? '送出後修改' : d > 0 ? '進行中' : '未開始';
+async function loadAdmin() {
+  try { await loadCfg(); const j = await api({ action: 'all', pw: pw(), date: A.date }); A.recs = j.records; $('aTime').textContent = '更新於 ' + hms(); renderAdmin(); }
+  catch (e) { if (/密碼/.test(e.message)) { SS.del('inv.pw'); route(); } toast('讀取失敗：' + e.message); }
+}
+function renderAdmin() {
+  const order = s => { const i = cfg.staff.indexOf(s); return i < 0 ? 999 : i; };
+  const lists = allLists().filter(l => l !== 'base' || A.recs.some(r => r.list === 'base'));
+  for (const r of A.recs) if (!lists.includes(r.list)) lists.push(r.list);
+  let zc = [0, 0, 0], rows = '';
+  for (const l of lists) {
+    const recs = A.recs.filter(r => r.list === l).sort((a, b) => order(a.staff) - order(b.staff)), t = listItems(l).length;
+    const sts = recs.map(r => { const d = stat(l, r)[0]; return { r, d, s: recStatus(r, d) }; });
+    const z = !sts.length || sts.every(x => x.s === '未開始') ? 0 : sts.every(x => x.s.startsWith('已送出')) ? 2 : 1; zc[z]++;
+    if (!sts.length) rows += `<tr class="zs"><td data-l="區域"><b>${esc(listName(l))}</b></td><td data-l="盤點人員" style="color:var(--mute)">尚無人員</td><td data-l="進度"><span class="pr"><span class="mini"><i style="width:0"></i></span><span class="n">0 / ${t}</span></span></td><td data-l="狀態"><span class="badge b0">未開始</span></td><td data-l="送出時間"></td><td></td></tr>`;
+    sts.forEach((x, i) => { rows += `<tr class="${i ? '' : 'zs'}"><td data-l="區域">${i ? '' : `<b>${esc(listName(l))}</b>`}</td><td data-l="盤點人員">${esc(x.r.staff)}</td><td data-l="進度"><span class="pr"><span class="mini"><i style="width:${t ? x.d / t * 100 : 0}%"></i></span><span class="n">${x.d} / ${t}</span></span></td><td data-l="狀態"><span class="badge ${badge(x.s)}">${x.s}</span></td><td data-l="送出時間" class="n" style="font-weight:500">${esc(x.r.submittedAt ? x.r.submittedAt.slice(5, 16) : '')}</td><td>${x.r.locked ? `<button data-k="${esc(x.r.key)}">解鎖</button>` : ''}</td></tr>`; });
+  }
+  $('abody').innerHTML = rows || '<tr><td colspan="6" class="empty">還沒有分區</td></tr>';
+  const people = new Set(A.recs.map(r => r.staff)), subm = new Set(A.recs.filter(r => r.status === '已送出').map(r => r.staff));
+  $('tiles').innerHTML = `<div class="tile t0"><b>${zc[0]}</b><span>區 未開始</span></div><div class="tile t1"><b>${zc[1]}</b><span>區 進行中</span></div><div class="tile t2"><b>${zc[2]}</b><span>區 已送出</span></div><div class="tile"><b>${subm.size}<span style="font-size:18px;color:var(--mute)"> / ${people.size}</span></b><span>位人員已送出</span></div>`;
+  const idle = cfg.staff.filter(s => !people.has(s));
+  $('idle').textContent = idle.length ? `今天還沒開始盤點的人員：${idle.join('、')}` : '所有人員都已開始盤點。';
+}
+$('adate').addEventListener('change', () => { A.date = $('adate').value || today(); loadAdmin(); });
+$('aRefresh').onclick = loadAdmin;
+$('abody').addEventListener('click', async e => {
+  const b = e.target.closest('[data-k]'); if (!b) return; const [, l, s] = b.dataset.k.split('|');
+  if (!await confirmBox(`解鎖「${listName(l)}－${s}」？解鎖後該人員可以再修改並重新送出。`)) return;
+  try { await api({ action: 'unlock', pw: pw(), key: b.dataset.k }); toast('已解鎖'); loadAdmin(); } catch (err) { toast(err.message); }
+});
+
+// ---------- zones ----------
+const curZ = () => cfg.zones.find(z => z.id === st.zone);
+function renderZones() {
+  if (!curZ()) st.zone = cfg.zones[0]?.id || null;
+  $('zl').innerHTML = cfg.zones.map(z => `<button data-z="${esc(z.id)}" class="${z.id === st.zone ? 'on' : ''}">${esc(z.name)}<small>${z.ids.length}</small></button>`).join('');
+  $('zEdit').hidden = !st.zone; $('zNone').hidden = !!st.zone;
+  if (!st.zone) return;
+  $('zRen').value = curZ().name; renderOrder(); renderMaster();
+}
+function renderOrder(flashId) {
+  const z = curZ(), n = z.ids.length;
+  $('oCnt').textContent = n ? `${z.name} 共 ${n} 項。按住 ⠿ 拖曳，或直接改序號、用 ↑↓ 調整。` : '';
+  $('olist').innerHTML = n ? z.ids.map((id, i) => { const d = byId.get(id) || { n: '（已刪除的藥品）' };
+    return `<div class="o${id === flashId ? ' flash' : ''}" data-i="${i}"><div class="hd" aria-hidden="true">⠿</div><input class="pos" type="number" inputmode="numeric" min="1" max="${n}" value="${i + 1}" aria-label="序號"><div><div class="nm" style="font-weight:500">${esc(d.n)}</div><div class="gn">${esc([d.c || (d.cu ? '自訂' : ''), d.u].filter(Boolean).join(' · '))}</div></div><div class="ac"><button class="i" data-m="-1" aria-label="上移"${i ? '' : ' disabled'}>↑</button><button class="i" data-m="1" aria-label="下移"${i < n - 1 ? '' : ' disabled'}>↓</button><button class="i x" data-m="x" aria-label="移出本區">✕</button></div></div>`; }).join('') : '<div class="empty">本區還沒有藥品。從右邊的總藥品名單，依櫃位順序逐一勾選加入。</div>';
+  if (flashId) $('olist').querySelector('.flash')?.scrollIntoView({ block: 'nearest' });
+}
+function masterShown() {
+  const z = curZ(), sel = new Set(z.ids), term = $('mq').value.trim().toLowerCase(), f = $('mf').value, used = new Set(cfg.zones.flatMap(z => z.ids));
+  return [...MASTER, ...cfg.custom].filter(d => (!term || [d.n, d.g, d.c].join(' ').toLowerCase().includes(term)) && (f === 'all' || (f === 'sel' ? sel.has(d.id) : f === 'un' ? !sel.has(d.id) : !used.has(d.id))));
+}
+function renderMaster() {
+  const z = curZ(), pos = new Map(z.ids.map((id, i) => [id, i + 1])), other = new Map();
+  for (const o of cfg.zones) if (o.id !== z.id) for (const i of o.ids) other.set(i, (other.get(i) ? other.get(i) + '、' : '') + o.name);
+  const list = masterShown();
+  $('mrows').innerHTML = list.length ? list.map(d => `<label class="mr${pos.has(d.id) ? ' sel' : ''}"><input type="checkbox" data-id="${esc(d.id)}"${pos.has(d.id) ? ' checked' : ''}><code>${esc(d.c || '自訂')}</code><span><span>${esc(d.n)}</span>${other.has(d.id) ? `<span class="gn"> · 也在 ${esc(other.get(d.id))}</span>` : ''}</span><span class="ord">${pos.has(d.id) ? '#' + pos.get(d.id) : ''}</span></label>`).join('') : '<div class="empty">沒有符合的藥品</div>';
+}
+function zoneChanged(flashId) { saveCfg(); const z = curZ(), b = $('zl').querySelector(`[data-z="${CSS.escape(z.id)}"] small`); if (b) b.textContent = z.ids.length; renderOrder(flashId); renderMaster(); }
+function moveTo(from, to) { const z = curZ(); to = Math.max(0, Math.min(z.ids.length - 1, to)); if (from === to) return; const [id] = z.ids.splice(from, 1); z.ids.splice(to, 0, id); zoneChanged(id); }
+function insertIds(ids) {
+  const z = curZ(), raw = $('insAt').value.trim(); ids = ids.filter(id => !z.ids.includes(id)); if (!ids.length) return;
+  if (raw === '') z.ids.push(...ids);
+  else { const at = Math.max(0, Math.min(z.ids.length, parseInt(raw, 10) || 0)); z.ids.splice(at, 0, ...ids); $('insAt').value = at + ids.length; }
+  zoneChanged(ids[ids.length - 1]);
+}
+$('zl').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.zone = b.dataset.z; renderZones(); } });
+$('zAdd').onclick = () => { const n = $('zName').value.trim(); if (!n) return $('zName').focus(); const z = { id: 'z' + rid(), name: n, ids: [] }; cfg.zones.push(z); st.zone = z.id; $('zName').value = ''; saveCfg(); renderZones(); };
+$('zRenBtn').onclick = () => { const n = $('zRen').value.trim(), z = curZ(); if (n && z) { z.name = n; saveCfg(); renderZones(); } };
+$('zDel').onclick = async () => { const z = curZ(); if (z && await confirmBox(`刪除「${z.name}」？本區 ${z.ids.length} 項的排序設定會一併刪除（已盤點的數量仍保留在試算表）。`)) { cfg.zones = cfg.zones.filter(x => x !== z); saveCfg(); renderZones(); } };
+$('mrows').addEventListener('change', e => { const id = e.target.dataset.id, z = curZ(); if (!id || !z) return; if (e.target.checked) insertIds([id]); else { z.ids = z.ids.filter(x => x !== id); zoneChanged(); } });
+$('selAll').onclick = () => insertIds(masterShown().map(d => d.id));
+$('unAll').onclick = async () => { const z = curZ(), rm = new Set(masterShown().map(d => d.id)), n = z.ids.filter(x => rm.has(x)).length; if (n && await confirmBox(`從${z.name}移除目前顯示的 ${n} 項？`)) { z.ids = z.ids.filter(x => !rm.has(x)); zoneChanged(); } };
+$('mq').addEventListener('input', renderMaster); $('mf').addEventListener('change', renderMaster);
+$('olist').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const i = +b.closest('.o').dataset.i, m = b.dataset.m; if (m === 'x') { curZ().ids.splice(i, 1); zoneChanged(); } else moveTo(i, i + +m); });
+$('olist').addEventListener('change', e => { if (!e.target.classList.contains('pos')) return; const i = +e.target.closest('.o').dataset.i, v = parseInt(e.target.value, 10); if (v >= 1) moveTo(i, v - 1); else e.target.value = i + 1; });
+$('olist').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('pos')) e.target.blur(); });
+{
+  let drag = null; const box = $('olist');
+  box.addEventListener('pointerdown', e => { const h = e.target.closest('.hd'); if (!h) return; e.preventDefault(); const row = h.closest('.o'); drag = { from: +row.dataset.i, row, to: null }; row.classList.add('drag'); h.setPointerCapture(e.pointerId); });
+  box.addEventListener('pointermove', e => {
+    if (!drag) return; const r = box.getBoundingClientRect();
+    if (e.clientY < r.top + 40) box.scrollTop -= 14; else if (e.clientY > r.bottom - 40) box.scrollTop += 14;
+    for (const o of box.querySelectorAll('.before,.after')) o.classList.remove('before', 'after');
+    const el = document.elementFromPoint(r.left + 20, Math.max(r.top + 1, Math.min(r.bottom - 1, e.clientY)))?.closest('.o');
+    if (!el || el === drag.row) { drag.to = null; return; }
+    const b = el.getBoundingClientRect(), after = e.clientY > b.top + b.height / 2, i = +el.dataset.i;
+    el.classList.add(after ? 'after' : 'before'); let to = after ? i + 1 : i; if (to > drag.from) to--; drag.to = to;
+  });
+  const end = () => { if (!drag) return; const d = drag; drag = null; d.row.classList.remove('drag'); for (const o of box.querySelectorAll('.before,.after')) o.classList.remove('before', 'after'); if (d.to !== null) moveTo(d.from, d.to); };
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+}
+
+// ---------- manage ----------
+function renderManage() {
+  $('staff').innerHTML = cfg.staff.map((s, i) => `<span>${esc(s)}<button class="x" data-i="${i}" aria-label="移除 ${esc(s)}">✕</button></span>`).join('') || '<span class="hint">尚無人員</span>';
+  $('crows').innerHTML = cfg.custom.length ? cfg.custom.map(d => `<div class="r" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="nm">${esc(d.n)}</div><div class="gn">${esc([d.g, d.u].filter(Boolean).join(' · '))}</div></div><button class="x" data-c="${esc(d.id)}">刪除</button></div>`).join('') : '<div class="empty">尚未新增自訂藥品</div>';
+  $('apiShow').textContent = API || '尚未設定';
+}
+$('staff').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cfg.staff.splice(+b.dataset.i, 1); saveCfg(); renderManage(); });
+$('sAdd').onclick = () => { const n = $('sName').value.trim(); if (!n || cfg.staff.includes(n)) return; cfg.staff.push(n); $('sName').value = ''; saveCfg(); renderManage(); };
+$('crows').addEventListener('click', async e => {
+  const b = e.target.closest('[data-c]'); if (!b) return; const d = byId.get(b.dataset.c);
+  if (!await confirmBox(`刪除自訂藥品「${d.n}」？會從所有分區移除。`)) return;
+  cfg.custom = cfg.custom.filter(x => x.id !== d.id); cfg.baseExtra = cfg.baseExtra.filter(x => x !== d.id); for (const z of cfg.zones) z.ids = z.ids.filter(x => x !== d.id);
+  saveCfg(); renderManage();
+});
+
+// ---------- xlsx writer (no library) ----------
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zip(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, 0, 2], [12, 0x21, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, name.length, 2], [28, 0, 2]].forEach(([o, v, s]) => s === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const c = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, 0, 2], [14, 0x21, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4], [28, name.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, off, 4]].forEach(([o, v, s]) => s === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true));
+    cen.push(new Uint8Array(c.buffer), name);
+    off += 30 + name.length + data.length;
+  }
+  const cs = cen.reduce((a, b) => a + b.length, 0), e = new DataView(new ArrayBuffer(22));
+  [[0, 0x06054b50, 4], [8, files.length, 2], [10, files.length, 2], [12, cs, 4], [16, off, 4]].forEach(([o, v, s]) => s === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true));
+  const all = [...parts, ...cen, new Uint8Array(e.buffer)], out = new Uint8Array(all.reduce((a, b) => a + b.length, 0)); let p = 0;
+  for (const a of all) { out.set(a, p); p += a.length; } return out;
+}
+const xe = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
+const colL = n => { let s = ''; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+function sheetXml(sh) {
+  const cell = (r, c, v, s) => { if (v === null || v === undefined || v === '') return s ? `<c r="${colL(c)}${r}" s="${s}"/>` : ''; return typeof v === 'number' ? `<c r="${colL(c)}${r}" s="${s}"><v>${v}</v></c>` : `<c r="${colL(c)}${r}" t="inlineStr" s="${s}"><is><t xml:space="preserve">${xe(v)}</t></is></c>`; };
+  const rows = sh.rows.map((row, i) => `<row r="${i + 1}"${row.h ? ` ht="${row.h}" customHeight="1"` : ''}>${row.c.map((v, c) => cell(i + 1, c, v, row.s[c] ?? row.s.d ?? 0)).join('')}</row>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${sh.w.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows}</sheetData>${sh.merge.length ? `<mergeCells count="${sh.merge.length}">${sh.merge.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait"/></worksheet>`;
+}
+function buildXlsx(sheets) {
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="12"/><name val="Microsoft JhengHei"/></font><font><b/><sz val="16"/><name val="Microsoft JhengHei"/></font><font><b/><sz val="12"/><name val="Microsoft JhengHei"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCEBEE"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const n = sheets.length;
+  return zip([
+    { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>` },
+    { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${xe(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${n + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name: 'xl/styles.xml', data: styles },
+    ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: sheetXml(s) }))
+  ]);
+}
+
+// generic sheet: info = [[label, value], ...]; head = column titles; text = column indexes that hold text
+function table(name, title, info, head, widths, data, text) {
+  const k = head.length, infoRow = [], s2 = { d: 0 };
+  info.forEach(([a, b]) => { s2[infoRow.length] = 5; infoRow.push(a, b); });
+  const ts = new Set(text);
+  return { name: name.replace(/[\[\]:*?\/\\]/g, '').slice(0, 31) || '工作表', w: widths, merge: [`A1:${colL(Math.max(k, infoRow.length) - 1)}1`],
+    rows: [{ c: [title], s: { 0: 1 }, h: 28 }, { c: infoRow, s: s2 }, { c: head, s: { d: 2 }, h: 30 },
+      ...data.map(r => ({ c: r, s: Object.fromEntries(r.map((_, j) => [j, ts.has(j) ? 3 : 4])) }))] };
+}
+const uniq = sheets => { const seen = {}; for (const s of sheets) { if (seen[s.name]) s.name = s.name.slice(0, 28) + '_' + (++seen[s.name]); else seen[s.name] = 1; } return sheets; };
+const sum = vs => { const n = vs.filter(v => typeof v === 'number'); return n.length ? Math.round(n.reduce((a, b) => a + b, 0) * 1000) / 1000 : ''; };
+function download(bytes, fname) {
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = fname; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('已匯出 ' + fname); }
+  catch (e) { toast('無法下載檔案：' + e.message); }
+}
+$('expBtn').onclick = () => {
+  if (!st.who) { toast('請先選擇盤點人員'); return $('who').focus(); }
+  if (!st.sel.length) return toast('請先選擇盤點區域');
+  const sheets = st.sel.map(l => { const c = recOf(l); return table(listName(l), `藥品盤點表－${listName(l)}`, [['盤點日期', st.date], ['區域', listName(l)], ['盤點人員', st.who]], ['項次', '品項代碼', '品名規格', '單位', '盤點數量', '備註'], [6, 12, 48, 8, 12, 22],
+    listItems(l).map((d, i) => [i + 1, d.c || '自訂', d.n, d.u || '', filled(c.q[d.id]) ? c.q[d.id] : '', c.n[d.id] || '']), [1, 2, 5]); });
+  download(buildXlsx(uniq(sheets)), `藥品盤點表_${st.date}_${st.who}.xlsx`);
+};
+$('expFull').onclick = async () => {
+  await loadAdmin(); const recs = A.recs;
+  if (!recs.length) return toast('這一天還沒有任何盤點資料');
+  const order = s => { const i = cfg.staff.indexOf(s); return i < 0 ? 999 : i; };
+  const lists = allLists().filter(l => recs.some(r => r.list === l)); for (const r of recs) if (!lists.includes(r.list)) lists.push(r.list);
+  const cols = []; // [list, rec]
+  const zoneSheets = lists.map(l => {
+    const rs = recs.filter(r => r.list === l).sort((a, b) => order(a.staff) - order(b.staff)); rs.forEach(r => cols.push([l, r]));
+    const items = listItems(l);
+    return table(listName(l), `藥品盤點表－${listName(l)}`, [['盤點日期', A.date], ['盤點人員', rs.map(r => r.staff + (r.status === '已送出' ? '' : '（未送出）')).join('、')]],
+      ['項次', '品項代碼', '品名規格', '單位', ...rs.map(r => r.staff), '合計', '備註'], [6, 12, 46, 8, ...rs.map(() => 10), 10, 24],
+      items.map((d, i) => { const v = rs.map(r => filled(r.q[d.id]) ? r.q[d.id] : ''); return [i + 1, d.c || '自訂', d.n, d.u || '', ...v, sum(v), rs.filter(r => r.n[d.id]).map(r => r.staff + '：' + r.n[d.id]).join('；')]; }),
+      [1, 2, 4 + rs.length + 1]);
+  });
+  const inAny = new Set(lists.flatMap(l => listItems(l).map(d => d.id)));
+  const all = [...MASTER, ...cfg.custom].filter(d => inAny.has(d.id) || cols.some(([, r]) => filled(r.q[d.id])));
+  const summary = table('彙總', '藥品盤點彙總表', [['盤點日期', A.date], ['匯出時間', today() + ' ' + hms()]],
+    ['項次', '品項代碼', '品名規格', '單位', ...cols.map(([l, r]) => listName(l) + '\n' + r.staff), '合計'], [6, 12, 46, 8, ...cols.map(() => 11), 11],
+    all.map((d, i) => { const v = cols.map(([, r]) => filled(r.q[d.id]) ? r.q[d.id] : ''); return [i + 1, d.c || '自訂', d.n, d.u || '', ...v, sum(v)]; }), [1, 2]);
+  const log = table('送出紀錄', '送出紀錄', [['盤點日期', A.date]], ['區域', '盤點人員', '狀態', '已填', '總項數', '送出時間', '最後更新'], [16, 12, 14, 8, 8, 20, 20],
+    lists.flatMap(l => recs.filter(r => r.list === l).sort((a, b) => order(a.staff) - order(b.staff)).map(r => { const [d, t] = stat(l, r); return [listName(l), r.staff, recStatus(r, d), d, t, r.submittedAt, r.updated]; })), [0, 1, 2, 5, 6]);
+  download(buildXlsx(uniq([summary, ...zoneSheets, log])), `藥品盤點表_${A.date}_完整.xlsx`);
+};
+
+// ---------- routing & boot ----------
+const VIEWS = ['count', 'login', 'admin', 'zones', 'manage'];
+function route() {
+  let v = location.hash.slice(1); if (!['count', 'admin', 'zones', 'manage'].includes(v)) v = 'count';
+  const isAdmin = v !== 'count';
+  if (isAdmin && !pw()) v = 'login';
+  for (const s of VIEWS) $('v-' + s).hidden = s !== v;
+  $('adminNav').hidden = !isAdmin || v === 'login';
+  for (const a of $('nav').children) a.classList.toggle('on', a.dataset.v === (isAdmin ? 'admin' : 'count'));
+  for (const a of $('adminNav').querySelectorAll('a')) a.classList.toggle('on', a.dataset.v === v);
+  $('setup').hidden = !!API;
+  clearInterval(A.timer);
+  if (v === 'count') { renderTop(); renderRows(); }
+  if (v === 'admin') { $('adate').value = A.date; renderAdmin(); loadAdmin(); A.timer = setInterval(() => { if (!document.hidden) loadAdmin(); }, 60000); }
+  if (v === 'zones') renderZones();
+  if (v === 'manage') renderManage();
+}
+window.addEventListener('hashchange', route);
+$('date').value = st.date;
+route();
+(async () => {
+  if (!API) { setSync('尚未設定資料庫，數量只存在這台裝置', true); return; }
+  await loadCfg(); route(); loadMine();
+})();
+}
+</script>
+</body>
+</html>

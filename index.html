@@ -163,9 +163,18 @@ tr.zs td{border-top:2px solid var(--line)}
   </div>
   <div class="rows" id="rows"></div>
   <p class="hint">點藥名可加備註。輸入數量後按 Enter 跳到下一項。數量會自動儲存，盤完後按「送出」。</p>
+  <p class="hint">共用裝置用完請 <button class="x" id="cLogout" style="min-height:0;padding:0 2px;font-size:14px">登出盤點</button></p>
 </section>
 
 <!-- ============ 後台 ============ -->
+<section id="v-cgate" hidden>
+  <div class="card" style="max-width:420px;margin:30px auto">
+    <h2>輸入盤點密碼</h2>
+    <p class="hint">請向管理者索取盤點密碼。輸入一次後，這台裝置會記住。</p>
+    <form id="cgateF" class="row"><input id="cpwIn" type="password" autocomplete="current-password" placeholder="盤點密碼"><button class="p">進入盤點</button></form>
+  </div>
+</section>
+
 <section id="v-login" hidden>
   <div class="card" style="max-width:420px;margin:30px auto">
     <h2>後台登入</h2>
@@ -228,6 +237,10 @@ tr.zs td{border-top:2px solid var(--line)}
     <h2>自訂藥品</h2>
     <p class="hint">盤點人員按「新增藥品」加入的品項會列在這裡，也會出現在分區設定的總藥品名單最後面。</p>
     <div class="rows" id="crows"></div>
+    <h2>盤點密碼</h2>
+    <p class="hint">盤點人員進入「盤點作業」要輸入的共用密碼。改了之後，大家要用新密碼重新輸入一次（已輸入、還沒上傳的數量不會遺失）。</p>
+    <p>目前密碼：<b id="cpwNow">讀取中…</b></p>
+    <div class="row"><input id="cpwNew" placeholder="新的盤點密碼（至少 4 個字）"><button class="p" id="cpwSet">更新盤點密碼</button></div>
     <h2>資料庫網址</h2>
     <p class="hint" id="apiShow"></p>
   </div>
@@ -257,7 +270,7 @@ tr.zs td{border-top:2px solid var(--line)}
 
 <script>
 // ★ 管理者：把 Apps Script「網頁應用程式網址」貼在下面引號裡 ★
-const API_URL = '';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwuruOzQ2LXWLOGDX2uVyLqHoP_K2iuCmR-Yn2dnDURiblq1p-47-GmmmWTDj0N824/exec';
 </script>
 <script>
 {
@@ -276,11 +289,16 @@ function confirmBox(msg) { return new Promise(res => { $('cfmT').textContent = m
 
 // ---------- API ----------
 let API = (typeof API_URL === 'string' && API_URL.trim()) || LS.get('inv.api') || '';
+const cpw = () => LS.get('inv.cpw') || '';
 async function api(body) {
   if (!API) throw new Error('尚未設定資料庫網址');
+  body = Object.assign({ cpw: cpw(), pw: pw() }, body);
   const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' });
   let j; try { j = await r.json(); } catch (e) { throw new Error('資料庫回應格式錯誤，請確認網址與部署權限'); }
-  if (!j.ok) throw new Error(j.error || '資料庫錯誤');
+  if (!j.ok) {
+    if (/盤點密碼錯誤/.test(j.error || '') && body.action !== 'staffLogin') { LS.del('inv.cpw'); setTimeout(route, 0); }
+    throw new Error(j.error || '資料庫錯誤');
+  }
   return j;
 }
 $('apiSave').onclick = async () => {
@@ -565,6 +583,7 @@ function renderManage() {
   $('staff').innerHTML = cfg.staff.map((s, i) => `<span>${esc(s)}<button class="x" data-i="${i}" aria-label="移除 ${esc(s)}">✕</button></span>`).join('') || '<span class="hint">尚無人員</span>';
   $('crows').innerHTML = cfg.custom.length ? cfg.custom.map(d => `<div class="r" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="nm">${esc(d.n)}</div><div class="gn">${esc([d.g, d.u].filter(Boolean).join(' · '))}</div></div><button class="x" data-c="${esc(d.id)}">刪除</button></div>`).join('') : '<div class="empty">尚未新增自訂藥品</div>';
   $('apiShow').textContent = API || '尚未設定';
+  api({ action: 'countPw' }).then(j => { $('cpwNow').textContent = j.cpw; }).catch(e => { $('cpwNow').textContent = '無法讀取（' + e.message + '）'; });
 }
 $('staff').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cfg.staff.splice(+b.dataset.i, 1); saveCfg(); renderManage(); });
 $('sAdd').onclick = () => { const n = $('sName').value.trim(); if (!n || cfg.staff.includes(n)) return; cfg.staff.push(n); $('sName').value = ''; saveCfg(); renderManage(); };
@@ -662,14 +681,16 @@ $('expFull').onclick = async () => {
 };
 
 // ---------- routing & boot ----------
-const VIEWS = ['count', 'login', 'admin', 'zones', 'manage'];
+const VIEWS = ['count', 'cgate', 'login', 'admin', 'zones', 'manage'];
 function route() {
   let v = location.hash.slice(1); if (!['count', 'admin', 'zones', 'manage'].includes(v)) v = 'count';
   const isAdmin = v !== 'count';
   if (isAdmin && !pw()) v = 'login';
+  if (v === 'count' && API && !cpw() && !pw()) v = 'cgate';
   for (const s of VIEWS) $('v-' + s).hidden = s !== v;
   $('adminNav').hidden = !isAdmin || v === 'login';
   for (const a of $('nav').children) a.classList.toggle('on', a.dataset.v === (isAdmin ? 'admin' : 'count'));
+  $('cLogout').parentElement.hidden = !cpw();
   for (const a of $('adminNav').querySelectorAll('a')) a.classList.toggle('on', a.dataset.v === v);
   $('setup').hidden = !!API;
   clearInterval(A.timer);
@@ -683,8 +704,20 @@ $('date').value = st.date;
 route();
 (async () => {
   if (!API) { setSync('尚未設定資料庫，數量只存在這台裝置', true); return; }
-  await loadCfg(); route(); loadMine();
+  if (cpw() || pw()) { await loadCfg(); route(); loadMine(); }
 })();
+$('cgateF').addEventListener('submit', async e => {
+  e.preventDefault(); const v = $('cpwIn').value.trim(); if (!v) return $('cpwIn').focus();
+  LS.set('inv.cpw', v);
+  try { await api({ action: 'staffLogin' }); $('cpwIn').value = ''; toast('歡迎，開始盤點'); await loadCfg(); route(); loadMine(); syncSoon(300); }
+  catch (err) { LS.del('inv.cpw'); toast(err.message); }
+});
+$('cLogout').onclick = () => { LS.del('inv.cpw'); route(); };
+$('cpwSet').onclick = async () => {
+  const v = $('cpwNew').value.trim(); if (v.length < 4) return toast('盤點密碼至少 4 個字');
+  try { await api({ action: 'setCountPw', newPw: v }); if (cpw()) LS.set('inv.cpw', v); $('cpwNow').textContent = v; $('cpwNew').value = ''; toast('盤點密碼已更新，請通知所有盤點人員'); }
+  catch (err) { toast('更新失敗：' + err.message); }
+};
 }
 </script>
 </body>
